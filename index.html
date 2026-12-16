@@ -83,6 +83,7 @@ aside.today h2{margin:0;font-size:30px}
 .coin{display:inline-block;width:20px;height:20px;border-radius:50%;background:#ffd23f;border:2px solid var(--ink);box-shadow:inset 0 0 0 3px #ffd23f,inset 0 0 0 5px #c99a14}
 .opts{display:flex;flex-wrap:wrap;gap:12px}
 .sw{width:54px;height:54px;border-radius:50%;border:3px solid var(--ink);cursor:pointer;padding:0}
+.sw svg{width:100%;height:100%;display:block}
 .sw.on{outline:4px solid var(--orange);outline-offset:3px}
 .chip{height:48px;padding:0 18px;border:3px solid var(--ink);border-radius:24px;background:#fff;font-weight:600;font-size:16px;cursor:pointer}
 .chip.on{background:var(--orange);font-weight:700}
@@ -144,8 +145,22 @@ aside.today h2{margin:0;font-size:30px}
   function shade(h, k) { const c = [0, 2, 4].map(i => parseInt(h.replace('#', '').substr(i, 2), 16)); return '#' + c.map(v => Math.max(0, Math.min(255, Math.round(k < 0 ? v * (1 + k) : v + (255 - v) * k))).toString(16).padStart(2, '0')).join(''); }
 
   // o: {skin, hair, hairCol, scarf (color|null), top:{type,col,inner,logo,num}, cap, beanie, headphones, glasses, sunglasses, earrings, chain, grin}
+  const FACES = {
+    a: { w: 72, chin: 278 },
+    b: { w: 69, chin: 272, lashes: true, brow: 'thin', nose: 'small' },
+    c: { w: 80, chin: 268, round: true },
+    d: { w: 64, chin: 292 },
+    e: { w: 73, chin: 276, eyes: 'mono', brow: 'flat' },
+    f: { w: 75, chin: 282, brow: 'thick', nose: 'broad' },
+  };
+  function facePath(F) {
+    const w = F.w, c = F.chin, L = 200 - w, R = 200 + w;
+    if (F.round) return `M${L},150 Q${L},82 200,80 Q${R},82 ${R},150 L${R},196 Q${R - 4},${c} 200,${c} Q${L + 4},${c} ${L},196 Z`;
+    return `M${L},150 Q${L},82 200,80 Q${R},82 ${R},150 L${R - 2},200 Q${R - 10},${c - 6} 200,${c} Q${L + 10},${c - 6} ${L + 2},200 Z`;
+  }
   function avatar(o) {
     const skin = o.skin, sk2 = shade(skin, -0.14);
+    const F = FACES[o.face] || FACES.a, W = F.w;
     const scarf = o.scarf || null;
     let s = '';
     // back drape / back hair
@@ -186,12 +201,12 @@ aside.today h2{margin:0;font-size:30px}
     if (o.whistle) s += `<path d="M172,300 Q200,360 228,300" fill="none" stroke="#e0413a" stroke-width="4"/><rect x="186" y="340" width="28" height="16" rx="6" fill="#c0c6cc" ${SW3}/>`;
     // ears
     if (!scarf) {
-      s += `<ellipse cx="126" cy="190" rx="16" ry="24" fill="${skin}" ${SW}/><ellipse cx="274" cy="190" rx="16" ry="24" fill="${skin}" ${SW}/>`;
-      if (o.earrings) s += `<circle cx="124" cy="218" r="7" fill="#e3b341" stroke="${INK}" stroke-width="2.5"/><circle cx="276" cy="218" r="7" fill="#e3b341" stroke="${INK}" stroke-width="2.5"/>`;
+      s += `<ellipse cx="${198 - W}" cy="190" rx="16" ry="24" fill="${skin}" ${SW}/><ellipse cx="${202 + W}" cy="190" rx="16" ry="24" fill="${skin}" ${SW}/>`;
+      if (o.earrings) s += `<circle cx="${196 - W}" cy="218" r="7" fill="#e3b341" stroke="${INK}" stroke-width="2.5"/><circle cx="${204 + W}" cy="218" r="7" fill="#e3b341" stroke="${INK}" stroke-width="2.5"/>`;
     }
     // face
-    s += `<path d="M128,150 Q128,82 200,80 Q272,82 272,150 L270,200 Q262,272 200,278 Q138,272 130,200 Z" fill="${skin}" ${SW}/>`;
-    s += `<path d="M236,92 Q272,110 270,190 Q262,262 206,276 Q250,240 252,180 Q254,120 236,92 Z" fill="${sk2}" opacity="0.55"/>`;
+    s += `<path d="${facePath(F)}" fill="${skin}" ${SW}/>`;
+    s += `<path d="M${200 + W * 0.5},92 Q${200 + W},110 ${198 + W},190 Q${190 + W},${F.chin - 16} 206,${F.chin - 2} Q${200 + W * 0.7},240 ${200 + W * 0.72},180 Q${200 + W * 0.75},120 ${200 + W * 0.5},92 Z" fill="${sk2}" opacity="0.55"/>`;
     // scarf frame around face
     if (scarf) {
       s += `<path fill-rule="evenodd" d="M112,170 Q108,56 200,52 Q292,56 288,170 L284,250 Q262,312 200,318 Q138,312 116,250 Z M140,150 Q142,104 200,102 Q258,104 260,150 L258,200 Q252,262 200,268 Q148,262 142,200 Z" fill="${scarf}" ${SW}/>`;
@@ -203,16 +218,27 @@ aside.today h2{margin:0;font-size:30px}
       if (o.hair === 'fade') s += `<path d="M128,150 Q128,74 200,70 Q272,74 272,150 Q262,112 232,104 L168,104 Q138,112 128,150 Z" fill="${o.hairCol}" ${SW}/><path d="M150,92 Q200,60 250,92" fill="none" stroke="${shade(o.hairCol, 0.25)}" stroke-width="6"/>`;
     }
     // brows, eyes
-    s += `<path d="M152,152 Q170,142 186,150" fill="none" stroke="${INK}" stroke-width="7" stroke-linecap="round"/><path d="M214,150 Q230,142 248,152" fill="none" stroke="${INK}" stroke-width="7" stroke-linecap="round"/>`;
+    const bw = F.brow === 'thin' ? 4.5 : F.brow === 'thick' ? 11 : 7;
+    const bq = F.brow === 'thin' ? 136 : F.brow === 'flat' ? 146 : 142;
+    s += `<path d="M152,152 Q170,${bq} 188,150" fill="none" stroke="${INK}" stroke-width="${bw}" stroke-linecap="round"/><path d="M212,150 Q230,${bq} 248,152" fill="none" stroke="${INK}" stroke-width="${bw}" stroke-linecap="round"/>`;
     if (o.sunglasses) {
       s += `<path d="M146,166 L194,166 L190,198 Q170,208 150,196 Z" fill="#202733" ${SW}/><path d="M206,166 L254,166 L250,196 Q230,208 210,198 Z" fill="#202733" ${SW}/><line x1="194" y1="172" x2="206" y2="172" ${SW}/>`;
       s += `<path d="M156,174 L170,174" stroke="#8fd0f0" stroke-width="4" stroke-linecap="round"/><path d="M216,174 L230,174" stroke="#8fd0f0" stroke-width="4" stroke-linecap="round"/>`;
     } else {
-      s += `<path d="M154,178 Q170,166 186,178 Q170,188 154,178 Z" fill="#fff" stroke="${INK}" stroke-width="4"/><circle cx="170" cy="178" r="7" fill="#3a2a1e"/><circle cx="172" cy="175" r="2.5" fill="#fff"/>`;
-      s += `<path d="M214,178 Q230,166 246,178 Q230,188 214,178 Z" fill="#fff" stroke="${INK}" stroke-width="4"/><circle cx="230" cy="178" r="7" fill="#3a2a1e"/><circle cx="232" cy="175" r="2.5" fill="#fff"/>`;
+      if (F.eyes === 'mono') {
+        s += `<path d="M153,179 Q170,171 187,177 Q170,185 153,179 Z" fill="#fff" stroke="${INK}" stroke-width="4"/><circle cx="170" cy="178.5" r="5.5" fill="#3a2a1e"/><circle cx="171.5" cy="176.5" r="2" fill="#fff"/>`;
+        s += `<path d="M213,177 Q230,171 247,179 Q230,185 213,177 Z" fill="#fff" stroke="${INK}" stroke-width="4"/><circle cx="230" cy="178.5" r="5.5" fill="#3a2a1e"/><circle cx="231.5" cy="176.5" r="2" fill="#fff"/>`;
+        s += `<path d="M152,178 Q170,168 188,175" fill="none" stroke="${INK}" stroke-width="5.5" stroke-linecap="round"/><path d="M212,175 Q230,168 248,178" fill="none" stroke="${INK}" stroke-width="5.5" stroke-linecap="round"/>`;
+      } else {
+        s += `<path d="M154,178 Q170,166 186,178 Q170,188 154,178 Z" fill="#fff" stroke="${INK}" stroke-width="4"/><circle cx="170" cy="178" r="7" fill="#3a2a1e"/><circle cx="172" cy="175" r="2.5" fill="#fff"/>`;
+        s += `<path d="M214,178 Q230,166 246,178 Q230,188 214,178 Z" fill="#fff" stroke="${INK}" stroke-width="4"/><circle cx="230" cy="178" r="7" fill="#3a2a1e"/><circle cx="232" cy="175" r="2.5" fill="#fff"/>`;
+      }
+      if (F.lashes) s += `<path d="M155,176 L147,170 M159,171 L154,164 M245,176 L253,170 M241,171 L246,164" stroke="${INK}" stroke-width="3.5" stroke-linecap="round"/>`;
       if (o.glasses) s += `<circle cx="170" cy="178" r="24" fill="none" stroke="${INK}" stroke-width="5"/><circle cx="230" cy="178" r="24" fill="none" stroke="${INK}" stroke-width="5"/><line x1="194" y1="176" x2="206" y2="176" stroke="${INK}" stroke-width="5"/>`;
     }
-    s += `<path d="M203,188 Q196,214 192,222 Q200,228 208,224" fill="none" stroke="${INK}" stroke-width="4" stroke-linecap="round"/>`;
+    if (F.nose === 'small') s += `<path d="M202,196 Q197,213 195,218 Q200,222 206,219" fill="none" stroke="${INK}" stroke-width="4" stroke-linecap="round"/>`;
+    else if (F.nose === 'broad') s += `<path d="M203,188 Q199,208 190,218 Q192,228 200,226 Q208,228 212,220" fill="none" stroke="${INK}" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>`;
+    else s += `<path d="M203,188 Q196,214 192,222 Q200,228 208,224" fill="none" stroke="${INK}" stroke-width="4" stroke-linecap="round"/>`;
     s += o.grin ? `<path d="M170,240 Q200,266 230,240 Q200,250 170,240 Z" fill="#fff" stroke="${INK}" stroke-width="4" stroke-linejoin="round"/>`
       : `<path d="M176,242 Q200,256 224,242" fill="none" stroke="${INK}" stroke-width="5" stroke-linecap="round"/>`;
     // headwear (not over a scarf)
@@ -222,7 +248,7 @@ aside.today h2{margin:0;font-size:30px}
     if (o.headphones) s += `<path d="M118,180 Q110,40 200,42 Q290,40 282,180" fill="none" stroke="${INK}" stroke-width="16" stroke-linecap="round"/><path d="M118,180 Q110,40 200,42 Q290,40 282,180" fill="none" stroke="${o.headphones}" stroke-width="9" stroke-linecap="round"/><rect x="98" y="160" width="36" height="58" rx="14" fill="${o.headphones}" ${SW}/><rect x="266" y="160" width="36" height="58" rx="14" fill="${o.headphones}" ${SW}/>`;
     return s;
   }
-  root.LEGAvatar = { avatar, shade };
+  root.LEGAvatar = { avatar, shade, FACES };
   if (typeof module !== 'undefined') module.exports = root.LEGAvatar;
 })(typeof window !== 'undefined' ? window : globalThis);
 
@@ -231,6 +257,84 @@ aside.today h2{margin:0;font-size:30px}
 (function(){
 const TENT = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="50 110 500 450" class="house-svg"><polygon points="64.4,409.8 300.0,545.8 300.0,522.0 64.4,386.0" fill="#ad7b53" stroke="#1b1b1f" stroke-width="1.6" stroke-linejoin="round"/><polygon points="535.6,409.8 300.0,545.8 300.0,522.0 535.6,386.0" fill="#90633f" stroke="#1b1b1f" stroke-width="1.6" stroke-linejoin="round"/><polygon points="300.0,250.0 535.6,386.0 300.0,522.0 64.4,386.0" fill="#8dd16b" stroke="#1b1b1f" stroke-width="1.6" stroke-linejoin="round"/><polygon points="64.4,386.0 300.0,522.0 300.0,528.1 64.4,392.1" fill="#6fb54f" stroke="#1b1b1f" stroke-width="0" stroke-linejoin="round"/><polygon points="535.6,386.0 300.0,522.0 300.0,528.1 535.6,392.1" fill="#5fa043" stroke="#1b1b1f" stroke-width="0" stroke-linejoin="round"/><line x1="64.4" y1="386.0" x2="300.0" y2="522.0" stroke="#1b1b1f" stroke-width="1.2" stroke-linecap="round" opacity="1"/><line x1="535.6" y1="386.0" x2="300.0" y2="522.0" stroke="#1b1b1f" stroke-width="1.2" stroke-linecap="round" opacity="1"/><polygon points="247.0,395.9 270.6,409.5 194.0,460.5 164.6,443.5" fill="#d9c7a3" stroke="#1b1b1f" stroke-width="1.2" stroke-linejoin="round"/><polygon points="294.1,284.0 300.0,287.4 300.0,268.7 294.1,265.3" fill="#8a5a36" stroke="#1b1b1f" stroke-width="1.1" stroke-linejoin="round"/><polygon points="305.9,284.0 300.0,287.4 300.0,268.7 305.9,265.3" fill="#714a2c" stroke="#1b1b1f" stroke-width="1.1" stroke-linejoin="round"/><polygon points="300.0,261.9 305.9,265.3 300.0,268.7 294.1,265.3" fill="#9f785a" stroke="#1b1b1f" stroke-width="1.1" stroke-linejoin="round"/><polygon points="264.5,265.3 300.0,229.8 335.5,265.3" fill="#367d40" stroke="#1b1b1f" stroke-width="1.5" stroke-linejoin="round"/><polygon points="272.7,244.7 300.0,209.2 327.3,244.7" fill="#3f8a4a" stroke="#1b1b1f" stroke-width="1.5" stroke-linejoin="round"/><polygon points="280.9,224.2 300.0,188.6 319.1,224.2" fill="#367d40" stroke="#1b1b1f" stroke-width="1.5" stroke-linejoin="round"/><polygon points="461.9,377.5 467.8,380.9 467.8,365.6 461.9,362.2" fill="#8a5a36" stroke="#1b1b1f" stroke-width="1.1" stroke-linejoin="round"/><polygon points="473.7,377.5 467.8,380.9 467.8,365.6 473.7,362.2" fill="#714a2c" stroke="#1b1b1f" stroke-width="1.1" stroke-linejoin="round"/><polygon points="467.8,358.8 473.7,362.2 467.8,365.6 461.9,362.2" fill="#9f785a" stroke="#1b1b1f" stroke-width="1.1" stroke-linejoin="round"/><polygon points="438.8,362.2 467.8,333.1 496.9,362.2" fill="#367d40" stroke="#1b1b1f" stroke-width="1.5" stroke-linejoin="round"/><polygon points="445.5,345.4 467.8,316.3 490.2,345.4" fill="#3f8a4a" stroke="#1b1b1f" stroke-width="1.5" stroke-linejoin="round"/><polygon points="452.2,328.5 467.8,299.5 483.4,328.5" fill="#367d40" stroke="#1b1b1f" stroke-width="1.5" stroke-linejoin="round"/><polygon points="197.2,336.7 202.8,340.0 202.8,315.5 197.2,312.2" fill="#8a5a36" stroke="#1b1b1f" stroke-width="1.2" stroke-linejoin="round"/><polygon points="208.5,336.7 202.8,340.0 202.8,315.5 208.5,312.2" fill="#714a2c" stroke="#1b1b1f" stroke-width="1.2" stroke-linejoin="round"/><polygon points="202.8,309.0 208.5,312.2 202.8,315.5 197.2,312.2" fill="#9f785a" stroke="#1b1b1f" stroke-width="1.2" stroke-linejoin="round"/><ellipse cx="205.8" cy="338.7" rx="20.8" ry="9.2" fill="#000" opacity="0.13"/><circle cx="202.8" cy="291.8" r="23.1" fill="#4f9f46" stroke="#1b1b1f" stroke-width="1.6"/><circle cx="190.1" cy="299.9" r="14.3" fill="#4f9f46" stroke="#1b1b1f" stroke-width="1.6"/><circle cx="215.6" cy="299.9" r="14.3" fill="#43873c" stroke="#1b1b1f" stroke-width="1.6"/><circle cx="195.9" cy="283.7" r="7.4" fill="#84bc7e" opacity="0.8"/><polygon points="300.0,318.0 302.9,319.7 302.9,231.3 300.0,229.6" fill="#7a5a40" stroke="#1b1b1f" stroke-width="1" stroke-linejoin="round"/><polygon points="305.9,318.0 302.9,319.7 302.9,231.3 305.9,229.6" fill="#644a34" stroke="#1b1b1f" stroke-width="1" stroke-linejoin="round"/><polygon points="302.9,227.9 305.9,229.6 302.9,231.3 300.0,229.6" fill="#927862" stroke="#1b1b1f" stroke-width="1" stroke-linejoin="round"/><polygon points="302.9,229.6 302.9,250.0 333.9,221.9" fill="#f2c230" stroke="#1b1b1f" stroke-width="1.2" stroke-linejoin="round"/><polygon points="305.9,335.0 400.1,389.4 358.9,341.8 264.7,287.4" fill="#9e5129" stroke="#1b1b1f" stroke-width="1.6" stroke-linejoin="round"/><polygon points="400.1,389.4 317.7,437.0 358.9,341.8" fill="#c95f2b" stroke="#1b1b1f" stroke-width="1.6" stroke-linejoin="round"/><polygon points="375.1,403.9 342.7,422.5 358.9,368.9" fill="#3a2318" stroke="#1b1b1f" stroke-width="1.6" stroke-linejoin="round"/><polygon points="264.7,287.4 358.9,341.8 317.7,437.0 223.4,382.6" fill="#e2733a" stroke="#1b1b1f" stroke-width="1.6" stroke-linejoin="round"/><line x1="288.2" y1="301.0" x2="247.0" y2="396.2" stroke="#b45524" stroke-width="1.2" stroke-linecap="round" opacity="0.7"/><line x1="311.8" y1="314.6" x2="270.6" y2="409.8" stroke="#b45524" stroke-width="1.2" stroke-linecap="round" opacity="0.7"/><line x1="335.3" y1="328.2" x2="294.1" y2="423.4" stroke="#b45524" stroke-width="1.2" stroke-linecap="round" opacity="0.7"/><line x1="255.8" y1="280.6" x2="367.7" y2="345.2" stroke="#1b1b1f" stroke-width="2.4" stroke-linecap="round" opacity="1"/><line x1="317.7" y1="433.6" x2="320.6" y2="455.7" stroke="#5a4a3a" stroke-width="1" stroke-linecap="round" opacity="1"/><line x1="223.4" y1="379.2" x2="194.0" y2="386.0" stroke="#5a4a3a" stroke-width="1" stroke-linecap="round" opacity="1"/><ellipse cx="286.8" cy="452.5" rx="9.5" ry="5.1" fill="#cfc6b8" stroke="#1b1b1f" stroke-width="1"/><ellipse cx="319.1" cy="471.2" rx="9.5" ry="5.1" fill="#cfc6b8" stroke="#1b1b1f" stroke-width="1"/><ellipse cx="317.7" cy="453.3" rx="9.5" ry="5.1" fill="#cfc6b8" stroke="#1b1b1f" stroke-width="1"/><ellipse cx="288.2" cy="470.3" rx="9.5" ry="5.1" fill="#cfc6b8" stroke="#1b1b1f" stroke-width="1"/><ellipse cx="302.9" cy="448.2" rx="9.5" ry="5.1" fill="#cfc6b8" stroke="#1b1b1f" stroke-width="1"/><ellipse cx="302.9" cy="475.4" rx="9.5" ry="5.1" fill="#cfc6b8" stroke="#1b1b1f" stroke-width="1"/><ellipse cx="326.5" cy="461.8" rx="9.5" ry="5.1" fill="#cfc6b8" stroke="#1b1b1f" stroke-width="1"/><ellipse cx="279.4" cy="461.8" rx="9.5" ry="5.1" fill="#cfc6b8" stroke="#1b1b1f" stroke-width="1"/><polygon points="288.8,456.4 312.4,470.0 312.4,465.2 288.8,451.6" fill="#8a5a36" stroke="#1b1b1f" stroke-width="1" stroke-linejoin="round"/><polygon points="317.1,467.3 312.4,470.0 312.4,465.2 317.1,462.5" fill="#714a2c" stroke="#1b1b1f" stroke-width="1" stroke-linejoin="round"/><polygon points="293.5,448.9 317.1,462.5 312.4,465.2 288.8,451.6" fill="#9f785a" stroke="#1b1b1f" stroke-width="1" stroke-linejoin="round"/><polygon points="288.8,463.9 293.5,466.6 293.5,461.8 288.8,459.1" fill="#7a4c2c" stroke="#1b1b1f" stroke-width="1" stroke-linejoin="round"/><polygon points="317.1,453.0 293.5,466.6 293.5,461.8 317.1,448.2" fill="#643e24" stroke="#1b1b1f" stroke-width="1" stroke-linejoin="round"/><polygon points="312.4,445.5 317.1,448.2 293.5,461.8 288.8,459.1" fill="#926c52" stroke="#1b1b1f" stroke-width="1" stroke-linejoin="round"/><path d="M290.9,454.0 Q288.9,432.0 300.9,416.0 Q304.9,434.0 310.9,428.0 Q318.9,444.0 314.9,454.0 Z" fill="#ff8a2a" stroke="#1b1b1f" stroke-width="1.5" stroke-linejoin="round"/><path d="M296.9,454.0 Q296.9,440.0 302.9,432.0 Q309.9,444.0 308.9,454.0 Z" fill="#ffd34d"/><polygon points="222.0,444.6 260.3,466.8 260.3,453.1 222.0,431.0" fill="#9b6a42" stroke="#1b1b1f" stroke-width="1.3" stroke-linejoin="round"/><polygon points="273.5,459.1 260.3,466.8 260.3,453.1 273.5,445.5" fill="#7f5736" stroke="#1b1b1f" stroke-width="1.3" stroke-linejoin="round"/><polygon points="235.2,423.4 273.5,445.5 260.3,453.1 222.0,431.0" fill="#d9b27c" stroke="#1b1b1f" stroke-width="1.3" stroke-linejoin="round"/><ellipse cx="146.9" cy="383.6" rx="18.4" ry="13.0" fill="#5aa84a" stroke="#1b1b1f" stroke-width="1.4"/><ellipse cx="141.5" cy="379.0" rx="6.9" ry="4.6" fill="#8cc280" opacity="0.7"/><circle cx="397.2" cy="438.0" r="3.7" fill="#ff7aa8" stroke="#1b1b1f" stroke-width="0.7"/><circle cx="397.2" cy="438.0" r="1.4" fill="#ffe066"/><circle cx="406.0" cy="422.7" r="3.7" fill="#ffffff" stroke="#1b1b1f" stroke-width="0.7"/><circle cx="406.0" cy="422.7" r="1.4" fill="#ffe066"/><circle cx="120.4" cy="390.4" r="3.7" fill="#ffd23f" stroke="#1b1b1f" stroke-width="0.7"/><circle cx="120.4" cy="390.4" r="1.4" fill="#ffe066"/></svg>`;
 const HUT = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="50 110 500 450" class="house-svg"><polygon points="64.4,409.8 300.0,545.8 300.0,522.0 64.4,386.0" fill="#ad7b53" stroke="#1b1b1f" stroke-width="1.6" stroke-linejoin="round"/><polygon points="535.6,409.8 300.0,545.8 300.0,522.0 535.6,386.0" fill="#90633f" stroke="#1b1b1f" stroke-width="1.6" stroke-linejoin="round"/><polygon points="300.0,250.0 535.6,386.0 300.0,522.0 64.4,386.0" fill="#8dd16b" stroke="#1b1b1f" stroke-width="1.6" stroke-linejoin="round"/><polygon points="64.4,386.0 300.0,522.0 300.0,528.1 64.4,392.1" fill="#6fb54f" stroke="#1b1b1f" stroke-width="0" stroke-linejoin="round"/><polygon points="535.6,386.0 300.0,522.0 300.0,528.1 535.6,392.1" fill="#5fa043" stroke="#1b1b1f" stroke-width="0" stroke-linejoin="round"/><line x1="64.4" y1="386.0" x2="300.0" y2="522.0" stroke="#1b1b1f" stroke-width="1.2" stroke-linecap="round" opacity="1"/><line x1="535.6" y1="386.0" x2="300.0" y2="522.0" stroke="#1b1b1f" stroke-width="1.2" stroke-linecap="round" opacity="1"/><polygon points="226.4,380.6 252.9,395.9 173.4,448.6 141.0,429.9" fill="#d9c7a3" stroke="#1b1b1f" stroke-width="1.2" stroke-linejoin="round"/><polygon points="294.1,280.6 300.0,284.0 300.0,265.3 294.1,261.9" fill="#8a5a36" stroke="#1b1b1f" stroke-width="1.1" stroke-linejoin="round"/><polygon points="305.9,280.6 300.0,284.0 300.0,265.3 305.9,261.9" fill="#714a2c" stroke="#1b1b1f" stroke-width="1.1" stroke-linejoin="round"/><polygon points="300.0,258.5 305.9,261.9 300.0,265.3 294.1,261.9" fill="#9f785a" stroke="#1b1b1f" stroke-width="1.1" stroke-linejoin="round"/><polygon points="264.5,261.9 300.0,226.4 335.5,261.9" fill="#367d40" stroke="#1b1b1f" stroke-width="1.5" stroke-linejoin="round"/><polygon points="272.7,241.3 300.0,205.8 327.3,241.3" fill="#3f8a4a" stroke="#1b1b1f" stroke-width="1.5" stroke-linejoin="round"/><polygon points="280.9,220.8 300.0,185.2 319.1,220.8" fill="#367d40" stroke="#1b1b1f" stroke-width="1.5" stroke-linejoin="round"/><polygon points="464.8,386.0 470.8,389.5 470.8,363.5 464.8,360.0" fill="#8a5a36" stroke="#1b1b1f" stroke-width="1.2" stroke-linejoin="round"/><polygon points="476.8,386.0 470.8,389.5 470.8,363.5 476.8,360.0" fill="#714a2c" stroke="#1b1b1f" stroke-width="1.2" stroke-linejoin="round"/><polygon points="470.8,356.5 476.8,360.0 470.8,363.5 464.8,360.0" fill="#9f785a" stroke="#1b1b1f" stroke-width="1.2" stroke-linejoin="round"/><ellipse cx="473.8" cy="388.0" rx="22.1" ry="9.8" fill="#000" opacity="0.13"/><circle cx="470.8" cy="338.3" r="24.6" fill="#4f9f46" stroke="#1b1b1f" stroke-width="1.6"/><circle cx="457.3" cy="346.9" r="15.2" fill="#4f9f46" stroke="#1b1b1f" stroke-width="1.6"/><circle cx="484.3" cy="346.9" r="15.2" fill="#43873c" stroke="#1b1b1f" stroke-width="1.6"/><circle cx="463.4" cy="329.7" r="7.9" fill="#84bc7e" opacity="0.8"/><polygon points="401.3,402.3 433.7,421.0 433.7,408.8 401.3,390.1" fill="#9b6a42" stroke="#1b1b1f" stroke-width="1" stroke-linejoin="round"/><polygon points="444.3,414.9 433.7,421.0 433.7,408.8 444.3,402.7" fill="#e0b98a" stroke="#1b1b1f" stroke-width="1" stroke-linejoin="round"/><polygon points="411.9,384.0 444.3,402.7 433.7,408.8 401.3,390.1" fill="#ad8564" stroke="#1b1b1f" stroke-width="1" stroke-linejoin="round"/><polygon points="390.1,408.8 422.5,427.5 422.5,415.2 390.1,396.5" fill="#9b6a42" stroke="#1b1b1f" stroke-width="1" stroke-linejoin="round"/><polygon points="433.1,421.4 422.5,427.5 422.5,415.2 433.1,409.1" fill="#e0b98a" stroke="#1b1b1f" stroke-width="1" stroke-linejoin="round"/><polygon points="400.7,390.4 433.1,409.1 422.5,415.2 390.1,396.5" fill="#ad8564" stroke="#1b1b1f" stroke-width="1" stroke-linejoin="round"/><polygon points="378.9,415.2 411.3,433.9 411.3,421.7 378.9,403.0" fill="#9b6a42" stroke="#1b1b1f" stroke-width="1" stroke-linejoin="round"/><polygon points="421.9,427.8 411.3,433.9 411.3,421.7 421.9,415.6" fill="#e0b98a" stroke="#1b1b1f" stroke-width="1" stroke-linejoin="round"/><polygon points="389.5,396.9 421.9,415.6 411.3,421.7 378.9,403.0" fill="#ad8564" stroke="#1b1b1f" stroke-width="1" stroke-linejoin="round"/><polygon points="395.4,393.5 427.8,412.2 427.8,399.9 395.4,381.2" fill="#9b6a42" stroke="#1b1b1f" stroke-width="1" stroke-linejoin="round"/><polygon points="438.4,406.1 427.8,412.2 427.8,399.9 438.4,393.8" fill="#e0b98a" stroke="#1b1b1f" stroke-width="1" stroke-linejoin="round"/><polygon points="406.0,375.1 438.4,393.8 427.8,399.9 395.4,381.2" fill="#ad8564" stroke="#1b1b1f" stroke-width="1" stroke-linejoin="round"/><polygon points="205.8,365.6 311.8,426.8 311.8,369.0 205.8,307.8" fill="#a8713f" stroke="#1b1b1f" stroke-width="1.6" stroke-linejoin="round"/><polygon points="400.1,375.8 311.8,426.8 311.8,369.0 400.1,318.0" fill="#8a5d34" stroke="#1b1b1f" stroke-width="1.6" stroke-linejoin="round"/><line x1="205.8" y1="356.0" x2="311.8" y2="417.2" stroke="#5e3a1c" stroke-width="1" stroke-linecap="round" opacity="0.6"/><line x1="205.8" y1="346.3" x2="311.8" y2="407.5" stroke="#5e3a1c" stroke-width="1" stroke-linecap="round" opacity="0.6"/><line x1="205.8" y1="336.7" x2="311.8" y2="397.9" stroke="#5e3a1c" stroke-width="1" stroke-linecap="round" opacity="0.6"/><line x1="205.8" y1="327.1" x2="311.8" y2="388.3" stroke="#5e3a1c" stroke-width="1" stroke-linecap="round" opacity="0.6"/><line x1="205.8" y1="317.4" x2="311.8" y2="378.6" stroke="#5e3a1c" stroke-width="1" stroke-linecap="round" opacity="0.6"/><line x1="400.1" y1="366.2" x2="311.8" y2="417.2" stroke="#5e3a1c" stroke-width="1" stroke-linecap="round" opacity="0.6"/><line x1="400.1" y1="356.5" x2="311.8" y2="407.5" stroke="#5e3a1c" stroke-width="1" stroke-linecap="round" opacity="0.6"/><line x1="400.1" y1="346.9" x2="311.8" y2="397.9" stroke="#5e3a1c" stroke-width="1" stroke-linecap="round" opacity="0.6"/><line x1="400.1" y1="337.3" x2="311.8" y2="388.3" stroke="#5e3a1c" stroke-width="1" stroke-linecap="round" opacity="0.6"/><line x1="400.1" y1="327.6" x2="311.8" y2="378.6" stroke="#5e3a1c" stroke-width="1" stroke-linecap="round" opacity="0.6"/><polygon points="226.4,377.5 251.4,391.9 251.4,346.0 226.4,331.6" fill="#6b4223" stroke="#1b1b1f" stroke-width="1.4" stroke-linejoin="round"/><polygon points="230.1,354.4 247.7,364.5 247.7,349.4 230.1,339.3" fill="#5b381e" stroke="#1b1b1f" stroke-width="0.9" stroke-linejoin="round"/><circle cx="246.4" cy="368.4" r="2.4" fill="#e3b341" stroke="#1b1b1f" stroke-width="0.8"/><polygon points="270.6,382.6 297.1,397.9 297.1,372.4 270.6,357.1" fill="#e9dcc3" stroke="#1b1b1f" stroke-width="1.3" stroke-linejoin="round"/><polygon points="273.6,380.8 294.0,392.5 294.0,374.2 273.6,362.5" fill="#7cc6ee" stroke="#1b1b1f" stroke-width="1" stroke-linejoin="round"/><line x1="283.8" y1="386.7" x2="283.8" y2="368.3" stroke="#e9dcc3" stroke-width="1.6" stroke-linecap="round" opacity="1"/><line x1="273.6" y1="371.6" x2="294.0" y2="383.4" stroke="#e9dcc3" stroke-width="1.6" stroke-linecap="round" opacity="1"/><line x1="276.8" y1="367.4" x2="281.6" y2="374.7" stroke="#ffffff" stroke-width="1.6" stroke-linecap="round" opacity="0.8"/><polygon points="370.7,372.4 344.2,387.7 344.2,362.2 370.7,346.9" fill="#e9dcc3" stroke="#1b1b1f" stroke-width="1.3" stroke-linejoin="round"/><polygon points="367.6,370.6 347.3,382.3 347.3,364.0 367.6,352.3" fill="#6bb4dc" stroke="#1b1b1f" stroke-width="1" stroke-linejoin="round"/><line x1="357.4" y1="376.5" x2="357.4" y2="358.1" stroke="#e9dcc3" stroke-width="1.6" stroke-linecap="round" opacity="1"/><line x1="367.6" y1="361.4" x2="347.3" y2="373.2" stroke="#e9dcc3" stroke-width="1.6" stroke-linecap="round" opacity="1"/><line x1="364.4" y1="357.2" x2="359.6" y2="364.5" stroke="#ffffff" stroke-width="1.6" stroke-linecap="round" opacity="0.8"/><polygon points="338.3,319.7 350.1,326.5 350.1,265.3 338.3,258.5" fill="#9a9188" stroke="#1b1b1f" stroke-width="1.6" stroke-linejoin="round"/><polygon points="361.8,319.7 350.1,326.5 350.1,265.3 361.8,258.5" fill="#7e7770" stroke="#1b1b1f" stroke-width="1.6" stroke-linejoin="round"/><polygon points="350.1,251.7 361.8,258.5 350.1,265.3 338.3,258.5" fill="#aca59d" stroke="#1b1b1f" stroke-width="1.6" stroke-linejoin="round"/><polygon points="294.1,244.9 420.7,318.0 366.2,305.3 239.6,232.1" fill="#533823" stroke="#1b1b1f" stroke-width="1.6" stroke-linejoin="round"/><polygon points="400.1,318.0 311.8,369.0 355.9,299.3" fill="#8a5d34" stroke="#1b1b1f" stroke-width="1.6" stroke-linejoin="round"/><polygon points="239.6,232.1 366.2,305.3 311.8,380.9 185.2,307.8" fill="#6f4a2e" stroke="#1b1b1f" stroke-width="1.6" stroke-linejoin="round"/><line x1="228.7" y1="247.3" x2="355.4" y2="320.4" stroke="#4e3420" stroke-width="1" stroke-linecap="round" opacity="0.6"/><line x1="217.9" y1="262.4" x2="344.5" y2="335.5" stroke="#4e3420" stroke-width="1" stroke-linecap="round" opacity="0.6"/><line x1="207.0" y1="277.5" x2="333.6" y2="350.6" stroke="#4e3420" stroke-width="1" stroke-linecap="round" opacity="0.6"/><line x1="196.1" y1="292.7" x2="322.7" y2="365.8" stroke="#4e3420" stroke-width="1" stroke-linecap="round" opacity="0.6"/><polygon points="420.7,318.0 366.2,305.3 311.8,380.9 311.8,380.9" fill="none" stroke="#1b1b1f" stroke-width="2" stroke-linejoin="round"/><circle cx="354.1" cy="238.3" r="6" fill="#e9eef2" opacity="0.9"/><circle cx="362.1" cy="224.3" r="8" fill="#e9eef2" opacity="0.7"/><polygon points="202.8,454.0 205.8,455.7 205.8,438.7 202.8,437.0" fill="#c79a63" stroke="#1b1b1f" stroke-width="0.9" stroke-linejoin="round"/><polygon points="208.7,454.0 205.8,455.7 205.8,438.7 208.7,437.0" fill="#a37e51" stroke="#1b1b1f" stroke-width="0.9" stroke-linejoin="round"/><polygon points="205.8,435.3 208.7,437.0 205.8,438.7 202.8,437.0" fill="#d1ac7f" stroke="#1b1b1f" stroke-width="0.9" stroke-linejoin="round"/><polygon points="217.1,462.3 220.1,464.0 220.1,447.0 217.1,445.3" fill="#c79a63" stroke="#1b1b1f" stroke-width="0.9" stroke-linejoin="round"/><polygon points="223.0,462.3 220.1,464.0 220.1,447.0 223.0,445.3" fill="#a37e51" stroke="#1b1b1f" stroke-width="0.9" stroke-linejoin="round"/><polygon points="220.1,443.6 223.0,445.3 220.1,447.0 217.1,445.3" fill="#d1ac7f" stroke="#1b1b1f" stroke-width="0.9" stroke-linejoin="round"/><polygon points="231.4,470.5 234.4,472.2 234.4,455.2 231.4,453.5" fill="#c79a63" stroke="#1b1b1f" stroke-width="0.9" stroke-linejoin="round"/><polygon points="237.3,470.5 234.4,472.2 234.4,455.2 237.3,453.5" fill="#a37e51" stroke="#1b1b1f" stroke-width="0.9" stroke-linejoin="round"/><polygon points="234.4,451.8 237.3,453.5 234.4,455.2 231.4,453.5" fill="#d1ac7f" stroke="#1b1b1f" stroke-width="0.9" stroke-linejoin="round"/><polygon points="245.7,478.8 248.7,480.5 248.7,463.5 245.7,461.8" fill="#c79a63" stroke="#1b1b1f" stroke-width="0.9" stroke-linejoin="round"/><polygon points="251.6,478.8 248.7,480.5 248.7,463.5 251.6,461.8" fill="#a37e51" stroke="#1b1b1f" stroke-width="0.9" stroke-linejoin="round"/><polygon points="248.7,460.1 251.6,461.8 248.7,463.5 245.7,461.8" fill="#d1ac7f" stroke="#1b1b1f" stroke-width="0.9" stroke-linejoin="round"/><polygon points="260.0,487.0 263.0,488.7 263.0,471.7 260.0,470.0" fill="#c79a63" stroke="#1b1b1f" stroke-width="0.9" stroke-linejoin="round"/><polygon points="265.9,487.0 263.0,488.7 263.0,471.7 265.9,470.0" fill="#a37e51" stroke="#1b1b1f" stroke-width="0.9" stroke-linejoin="round"/><polygon points="263.0,468.3 265.9,470.0 263.0,471.7 260.0,470.0" fill="#d1ac7f" stroke="#1b1b1f" stroke-width="0.9" stroke-linejoin="round"/><polygon points="274.3,495.3 277.3,497.0 277.3,480.0 274.3,478.3" fill="#c79a63" stroke="#1b1b1f" stroke-width="0.9" stroke-linejoin="round"/><polygon points="280.2,495.3 277.3,497.0 277.3,480.0 280.2,478.3" fill="#a37e51" stroke="#1b1b1f" stroke-width="0.9" stroke-linejoin="round"/><polygon points="277.3,476.6 280.2,478.3 277.3,480.0 274.3,478.3" fill="#d1ac7f" stroke="#1b1b1f" stroke-width="0.9" stroke-linejoin="round"/><polygon points="288.6,503.5 291.6,505.2 291.6,488.2 288.6,486.5" fill="#c79a63" stroke="#1b1b1f" stroke-width="0.9" stroke-linejoin="round"/><polygon points="294.5,503.5 291.6,505.2 291.6,488.2 294.5,486.5" fill="#a37e51" stroke="#1b1b1f" stroke-width="0.9" stroke-linejoin="round"/><polygon points="291.6,484.8 294.5,486.5 291.6,488.2 288.6,486.5" fill="#d1ac7f" stroke="#1b1b1f" stroke-width="0.9" stroke-linejoin="round"/><polygon points="302.9,511.8 305.9,513.5 305.9,496.5 302.9,494.8" fill="#c79a63" stroke="#1b1b1f" stroke-width="0.9" stroke-linejoin="round"/><polygon points="308.8,511.8 305.9,513.5 305.9,496.5 308.8,494.8" fill="#a37e51" stroke="#1b1b1f" stroke-width="0.9" stroke-linejoin="round"/><polygon points="305.9,493.1 308.8,494.8 305.9,496.5 302.9,494.8" fill="#d1ac7f" stroke="#1b1b1f" stroke-width="0.9" stroke-linejoin="round"/><polygon points="204.9,446.9 305.0,504.7 305.0,501.9 204.9,444.1" fill="#c79a63" stroke="#1b1b1f" stroke-width="0.8" stroke-linejoin="round"/><polygon points="306.8,503.6 305.0,504.7 305.0,501.9 306.8,500.9" fill="#a37e51" stroke="#1b1b1f" stroke-width="0.8" stroke-linejoin="round"/><polygon points="206.7,443.1 306.8,500.9 305.0,501.9 204.9,444.1" fill="#d1ac7f" stroke="#1b1b1f" stroke-width="0.8" stroke-linejoin="round"/><polygon points="204.9,440.9 305.0,498.7 305.0,496.0 204.9,438.2" fill="#c79a63" stroke="#1b1b1f" stroke-width="0.8" stroke-linejoin="round"/><polygon points="306.8,497.7 305.0,498.7 305.0,496.0 306.8,495.0" fill="#a37e51" stroke="#1b1b1f" stroke-width="0.8" stroke-linejoin="round"/><polygon points="206.7,437.2 306.8,495.0 305.0,496.0 204.9,438.2" fill="#d1ac7f" stroke="#1b1b1f" stroke-width="0.8" stroke-linejoin="round"/><polygon points="391.3,460.8 394.2,462.5 394.2,445.5 391.3,443.8" fill="#c79a63" stroke="#1b1b1f" stroke-width="0.9" stroke-linejoin="round"/><polygon points="397.2,460.8 394.2,462.5 394.2,445.5 397.2,443.8" fill="#a37e51" stroke="#1b1b1f" stroke-width="0.9" stroke-linejoin="round"/><polygon points="394.2,442.1 397.2,443.8 394.2,445.5 391.3,443.8" fill="#d1ac7f" stroke="#1b1b1f" stroke-width="0.9" stroke-linejoin="round"/><polygon points="376.6,469.3 379.5,471.0 379.5,454.0 376.6,452.3" fill="#c79a63" stroke="#1b1b1f" stroke-width="0.9" stroke-linejoin="round"/><polygon points="382.4,469.3 379.5,471.0 379.5,454.0 382.4,452.3" fill="#a37e51" stroke="#1b1b1f" stroke-width="0.9" stroke-linejoin="round"/><polygon points="379.5,450.6 382.4,452.3 379.5,454.0 376.6,452.3" fill="#d1ac7f" stroke="#1b1b1f" stroke-width="0.9" stroke-linejoin="round"/><polygon points="361.8,477.8 364.8,479.5 364.8,462.5 361.8,460.8" fill="#c79a63" stroke="#1b1b1f" stroke-width="0.9" stroke-linejoin="round"/><polygon points="367.7,477.8 364.8,479.5 364.8,462.5 367.7,460.8" fill="#a37e51" stroke="#1b1b1f" stroke-width="0.9" stroke-linejoin="round"/><polygon points="364.8,459.1 367.7,460.8 364.8,462.5 361.8,460.8" fill="#d1ac7f" stroke="#1b1b1f" stroke-width="0.9" stroke-linejoin="round"/><polygon points="347.1,486.3 350.1,488.0 350.1,471.0 347.1,469.3" fill="#c79a63" stroke="#1b1b1f" stroke-width="0.9" stroke-linejoin="round"/><polygon points="353.0,486.3 350.1,488.0 350.1,471.0 353.0,469.3" fill="#a37e51" stroke="#1b1b1f" stroke-width="0.9" stroke-linejoin="round"/><polygon points="350.1,467.6 353.0,469.3 350.1,471.0 347.1,469.3" fill="#d1ac7f" stroke="#1b1b1f" stroke-width="0.9" stroke-linejoin="round"/><polygon points="332.4,494.8 335.3,496.5 335.3,479.5 332.4,477.8" fill="#c79a63" stroke="#1b1b1f" stroke-width="0.9" stroke-linejoin="round"/><polygon points="338.3,494.8 335.3,496.5 335.3,479.5 338.3,477.8" fill="#a37e51" stroke="#1b1b1f" stroke-width="0.9" stroke-linejoin="round"/><polygon points="335.3,476.1 338.3,477.8 335.3,479.5 332.4,477.8" fill="#d1ac7f" stroke="#1b1b1f" stroke-width="0.9" stroke-linejoin="round"/><polygon points="317.7,503.3 320.6,505.0 320.6,488.0 317.7,486.3" fill="#c79a63" stroke="#1b1b1f" stroke-width="0.9" stroke-linejoin="round"/><polygon points="323.6,503.3 320.6,505.0 320.6,488.0 323.6,486.3" fill="#a37e51" stroke="#1b1b1f" stroke-width="0.9" stroke-linejoin="round"/><polygon points="320.6,484.6 323.6,486.3 320.6,488.0 317.7,486.3" fill="#d1ac7f" stroke="#1b1b1f" stroke-width="0.9" stroke-linejoin="round"/><polygon points="302.9,511.8 305.9,513.5 305.9,496.5 302.9,494.8" fill="#c79a63" stroke="#1b1b1f" stroke-width="0.9" stroke-linejoin="round"/><polygon points="308.8,511.8 305.9,513.5 305.9,496.5 308.8,494.8" fill="#a37e51" stroke="#1b1b1f" stroke-width="0.9" stroke-linejoin="round"/><polygon points="305.9,493.1 308.8,494.8 305.9,496.5 302.9,494.8" fill="#d1ac7f" stroke="#1b1b1f" stroke-width="0.9" stroke-linejoin="round"/><polygon points="305.0,503.6 306.8,504.7 306.8,501.9 305.0,500.9" fill="#c79a63" stroke="#1b1b1f" stroke-width="0.8" stroke-linejoin="round"/><polygon points="395.1,453.7 306.8,504.7 306.8,501.9 395.1,450.9" fill="#a37e51" stroke="#1b1b1f" stroke-width="0.8" stroke-linejoin="round"/><polygon points="393.3,449.9 395.1,450.9 306.8,501.9 305.0,500.9" fill="#d1ac7f" stroke="#1b1b1f" stroke-width="0.8" stroke-linejoin="round"/><polygon points="305.0,497.7 306.8,498.7 306.8,496.0 305.0,495.0" fill="#c79a63" stroke="#1b1b1f" stroke-width="0.8" stroke-linejoin="round"/><polygon points="395.1,447.7 306.8,498.7 306.8,496.0 395.1,445.0" fill="#a37e51" stroke="#1b1b1f" stroke-width="0.8" stroke-linejoin="round"/><polygon points="393.3,444.0 395.1,445.0 306.8,496.0 305.0,495.0" fill="#d1ac7f" stroke="#1b1b1f" stroke-width="0.8" stroke-linejoin="round"/><polygon points="258.8,457.4 305.9,484.6 305.9,480.5 258.8,453.3" fill="#7a4c2c" stroke="#1b1b1f" stroke-width="1" stroke-linejoin="round"/><polygon points="335.3,467.6 305.9,484.6 305.9,480.5 335.3,463.5" fill="#643e24" stroke="#1b1b1f" stroke-width="1" stroke-linejoin="round"/><polygon points="288.2,436.3 335.3,463.5 305.9,480.5 258.8,453.3" fill="#6a4a2a" stroke="#1b1b1f" stroke-width="1" stroke-linejoin="round"/><circle cx="288.2" cy="446.5" r="3.7" fill="#ff6b6b" stroke="#1b1b1f" stroke-width="0.7"/><circle cx="288.2" cy="446.5" r="1.4" fill="#ffe066"/><circle cx="297.1" cy="458.4" r="3.7" fill="#ffd23f" stroke="#1b1b1f" stroke-width="0.7"/><circle cx="297.1" cy="458.4" r="1.4" fill="#ffe066"/><circle cx="317.7" cy="463.5" r="3.7" fill="#ff6b6b" stroke="#1b1b1f" stroke-width="0.7"/><circle cx="317.7" cy="463.5" r="1.4" fill="#ffe066"/><circle cx="280.9" cy="457.6" r="3.7" fill="#ffffff" stroke="#1b1b1f" stroke-width="0.7"/><circle cx="280.9" cy="457.6" r="1.4" fill="#ffe066"/><circle cx="297.1" cy="468.6" r="3.7" fill="#ff9ff3" stroke="#1b1b1f" stroke-width="0.7"/><circle cx="297.1" cy="468.6" r="1.4" fill="#ffe066"/><ellipse cx="146.9" cy="370.0" rx="18.4" ry="13.0" fill="#5aa84a" stroke="#1b1b1f" stroke-width="1.4"/><ellipse cx="141.5" cy="365.4" rx="6.9" ry="4.6" fill="#8cc280" opacity="0.7"/><polygon points="158.7,362.2 173.4,370.7 173.4,346.9 158.7,338.4" fill="#7a5130" stroke="#1b1b1f" stroke-width="1.2" stroke-linejoin="round"/><polygon points="188.1,362.2 173.4,370.7 173.4,346.9 188.1,338.4" fill="#644227" stroke="#1b1b1f" stroke-width="1.2" stroke-linejoin="round"/><polygon points="173.4,329.9 188.1,338.4 173.4,346.9 158.7,338.4" fill="#927055" stroke="#1b1b1f" stroke-width="1.2" stroke-linejoin="round"/></svg>`;
+const P_BRANDT = `<svg style="width:100%;height:100%;display:block" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 700"><rect width="600" height="700" fill="#27313d"/><line x1="0" y1="80" x2="600" y2="80" stroke="#ffffff" stroke-opacity="0.18" stroke-width="2"/><text x="18" y="72" font-family="Courier New" font-size="18" fill="#ffffff" fill-opacity="0.35">200</text><line x1="0" y1="140" x2="600" y2="140" stroke="#ffffff" stroke-opacity="0.18" stroke-width="2"/><text x="18" y="132" font-family="Courier New" font-size="18" fill="#ffffff" fill-opacity="0.35">190</text><line x1="0" y1="200" x2="600" y2="200" stroke="#ffffff" stroke-opacity="0.18" stroke-width="2"/><text x="18" y="192" font-family="Courier New" font-size="18" fill="#ffffff" fill-opacity="0.35">180</text><line x1="0" y1="260" x2="600" y2="260" stroke="#ffffff" stroke-opacity="0.18" stroke-width="2"/><text x="18" y="252" font-family="Courier New" font-size="18" fill="#ffffff" fill-opacity="0.35">170</text><line x1="0" y1="320" x2="600" y2="320" stroke="#ffffff" stroke-opacity="0.18" stroke-width="2"/><text x="18" y="312" font-family="Courier New" font-size="18" fill="#ffffff" fill-opacity="0.35">160</text><line x1="0" y1="380" x2="600" y2="380" stroke="#ffffff" stroke-opacity="0.18" stroke-width="2"/><text x="18" y="372" font-family="Courier New" font-size="18" fill="#ffffff" fill-opacity="0.35">150</text><line x1="0" y1="440" x2="600" y2="440" stroke="#ffffff" stroke-opacity="0.18" stroke-width="2"/><text x="18" y="432" font-family="Courier New" font-size="18" fill="#ffffff" fill-opacity="0.35">140</text><line x1="0" y1="500" x2="600" y2="500" stroke="#ffffff" stroke-opacity="0.18" stroke-width="2"/><text x="18" y="492" font-family="Courier New" font-size="18" fill="#ffffff" fill-opacity="0.35">130</text><line x1="0" y1="560" x2="600" y2="560" stroke="#ffffff" stroke-opacity="0.18" stroke-width="2"/><text x="18" y="552" font-family="Courier New" font-size="18" fill="#ffffff" fill-opacity="0.35">120</text><line x1="0" y1="620" x2="600" y2="620" stroke="#ffffff" stroke-opacity="0.18" stroke-width="2"/><text x="18" y="612" font-family="Courier New" font-size="18" fill="#ffffff" fill-opacity="0.35">110</text><line x1="0" y1="680" x2="600" y2="680" stroke="#ffffff" stroke-opacity="0.18" stroke-width="2"/><text x="18" y="672" font-family="Courier New" font-size="18" fill="#ffffff" fill-opacity="0.35">100</text>
+    <!-- work jacket -->
+    <path d="M90 700 Q100 470 255 430 L300 470 L345 430 Q500 470 510 700 Z" fill="#2f5d8a" stroke="#1b1b1f" stroke-width="5"/>
+    <path d="M255 430 L300 470 L345 430 L330 700 L270 700 Z" fill="#d9d4c7" stroke="#1b1b1f" stroke-width="4"/>
+    <path d="M300 470 L300 700" stroke="#1b1b1f" stroke-width="4"/>
+    <rect x="370" y="540" width="70" height="55" fill="#264d73" stroke="#1b1b1f" stroke-width="4"/>
+    <!-- keys on belt clip -->
+    <circle cx="160" cy="640" r="26" fill="none" stroke="#c9a227" stroke-width="7"/>
+    <path d="M150 662 l-8 30 m22 -30 l6 28 m-30 -10 l-14 22" stroke="#c9a227" stroke-width="7" stroke-linecap="round"/>
+    <ellipse cx="192" cy="270" rx="22" ry="34" fill="#e2b48f" stroke="#1b1b1f" stroke-width="5"/><ellipse cx="408" cy="270" rx="22" ry="34" fill="#e2b48f" stroke="#1b1b1f" stroke-width="5"/><path d="M255 360 L255 440 L345 440 L345 360 Z" fill="#e2b48f" stroke="#1b1b1f" stroke-width="5"/><path d="M255 380 Q300 410 345 380 L345 420 L255 420 Z" fill="#b7835f" opacity="0.8"/><path d="M200 230 Q200 120 300 120 Q400 120 400 230 L398 290 Q392 350 345 385 Q300 410 255 385 Q208 350 202 290 Z" fill="#e2b48f" stroke="#1b1b1f" stroke-width="5"/><path d="M330 125 Q400 135 400 230 L398 290 Q392 350 345 385 Q330 393 318 398 Q360 330 352 250 Q348 170 330 125 Z" fill="#b7835f" opacity="0.75"/><path d="M234 262 Q258 246 282 262 Q258 274 234 262 Z" fill="#f4f1ea" stroke="#1b1b1f" stroke-width="3.5"/><circle cx="260" cy="261" r="8" fill="#3b2a1e"/><circle cx="260" cy="261" r="3.5" fill="#1b1b1f"/><circle cx="263" cy="258" r="2" fill="#fff"/><path d="M318 262 Q342 246 366 262 Q342 274 318 262 Z" fill="#f4f1ea" stroke="#1b1b1f" stroke-width="3.5"/><circle cx="344" cy="261" r="8" fill="#3b2a1e"/><circle cx="344" cy="261" r="3.5" fill="#1b1b1f"/><circle cx="347" cy="258" r="2" fill="#fff"/><path d="M230 238 Q256 226 284 236" stroke="#8d8d8d" stroke-width="9" fill="none" stroke-linecap="round"/><path d="M316 236 Q344 226 370 238" stroke="#8d8d8d" stroke-width="9" fill="none" stroke-linecap="round"/><path d="M302 270 Q296 305 286 318 Q298 326 314 318" stroke="#1b1b1f" stroke-width="4" fill="none" stroke-linecap="round"/><path d="M276 352 L324 352" stroke="#1b1b1f" stroke-width="5" fill="none" stroke-linecap="round"/><path d="M232 280 Q240 290 236 300" stroke="#1b1b1f" stroke-width="2.5" fill="none" opacity="0.6"/><path d="M368 280 Q360 290 364 300" stroke="#1b1b1f" stroke-width="2.5" fill="none" opacity="0.6"/><path d="M262 330 Q255 345 262 356" stroke="#1b1b1f" stroke-width="2.5" fill="none" opacity="0.55"/><path d="M338 330 Q345 345 338 356" stroke="#1b1b1f" stroke-width="2.5" fill="none" opacity="0.55"/>
+    <!-- receding grey hair -->
+    <path d="M200 250 Q190 170 230 150 Q232 190 222 250 Z" fill="#a3a3a3" stroke="#1b1b1f" stroke-width="4"/>
+    <path d="M400 250 Q410 170 370 150 Q368 190 378 250 Z" fill="#8a8a8a" stroke="#1b1b1f" stroke-width="4"/>
+    <path d="M232 150 Q300 118 368 150 Q330 140 300 142 Q268 140 232 150 Z" fill="#a3a3a3" stroke="#1b1b1f" stroke-width="4"/>
+    <!-- moustache -->
+    <path d="M266 334 Q300 318 334 334 Q320 344 300 338 Q280 344 266 334 Z" fill="#9a9a9a" stroke="#1b1b1f" stroke-width="3.5"/>
+    <!-- rectangular glasses -->
+    <rect x="224" y="244" width="66" height="40" rx="6" fill="#ffffff" fill-opacity="0.12" stroke="#1b1b1f" stroke-width="5"/>
+    <rect x="310" y="244" width="66" height="40" rx="6" fill="#ffffff" fill-opacity="0.12" stroke="#1b1b1f" stroke-width="5"/>
+    <path d="M290 260 L310 260 M224 258 L200 252 M376 258 L400 252" stroke="#1b1b1f" stroke-width="5"/>
+    <rect x="150" y="585" width="300" height="88" rx="6" fill="#111" stroke="#eee" stroke-width="3"/>
+  <text x="300" y="625" text-anchor="middle" font-family="Courier New" font-weight="bold" font-size="30" fill="#f2f2f2">HERR BRANDT</text>
+  <text x="300" y="657" text-anchor="middle" font-family="Courier New" font-size="22" fill="#9cc3e6">HAUSMEISTER</text></svg>`, P_KAYA = `<svg style="width:100%;height:100%;display:block" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 700"><rect width="600" height="700" fill="#33293a"/><line x1="0" y1="80" x2="600" y2="80" stroke="#ffffff" stroke-opacity="0.18" stroke-width="2"/><text x="18" y="72" font-family="Courier New" font-size="18" fill="#ffffff" fill-opacity="0.35">200</text><line x1="0" y1="140" x2="600" y2="140" stroke="#ffffff" stroke-opacity="0.18" stroke-width="2"/><text x="18" y="132" font-family="Courier New" font-size="18" fill="#ffffff" fill-opacity="0.35">190</text><line x1="0" y1="200" x2="600" y2="200" stroke="#ffffff" stroke-opacity="0.18" stroke-width="2"/><text x="18" y="192" font-family="Courier New" font-size="18" fill="#ffffff" fill-opacity="0.35">180</text><line x1="0" y1="260" x2="600" y2="260" stroke="#ffffff" stroke-opacity="0.18" stroke-width="2"/><text x="18" y="252" font-family="Courier New" font-size="18" fill="#ffffff" fill-opacity="0.35">170</text><line x1="0" y1="320" x2="600" y2="320" stroke="#ffffff" stroke-opacity="0.18" stroke-width="2"/><text x="18" y="312" font-family="Courier New" font-size="18" fill="#ffffff" fill-opacity="0.35">160</text><line x1="0" y1="380" x2="600" y2="380" stroke="#ffffff" stroke-opacity="0.18" stroke-width="2"/><text x="18" y="372" font-family="Courier New" font-size="18" fill="#ffffff" fill-opacity="0.35">150</text><line x1="0" y1="440" x2="600" y2="440" stroke="#ffffff" stroke-opacity="0.18" stroke-width="2"/><text x="18" y="432" font-family="Courier New" font-size="18" fill="#ffffff" fill-opacity="0.35">140</text><line x1="0" y1="500" x2="600" y2="500" stroke="#ffffff" stroke-opacity="0.18" stroke-width="2"/><text x="18" y="492" font-family="Courier New" font-size="18" fill="#ffffff" fill-opacity="0.35">130</text><line x1="0" y1="560" x2="600" y2="560" stroke="#ffffff" stroke-opacity="0.18" stroke-width="2"/><text x="18" y="552" font-family="Courier New" font-size="18" fill="#ffffff" fill-opacity="0.35">120</text><line x1="0" y1="620" x2="600" y2="620" stroke="#ffffff" stroke-opacity="0.18" stroke-width="2"/><text x="18" y="612" font-family="Courier New" font-size="18" fill="#ffffff" fill-opacity="0.35">110</text><line x1="0" y1="680" x2="600" y2="680" stroke="#ffffff" stroke-opacity="0.18" stroke-width="2"/><text x="18" y="672" font-family="Courier New" font-size="18" fill="#ffffff" fill-opacity="0.35">100</text>
+    <!-- hair back (bob) -->
+    <path d="M180 260 Q170 110 300 100 Q430 110 420 260 L430 400 Q390 420 360 395 L240 395 Q210 420 170 400 Z" fill="#231a17" stroke="#1b1b1f" stroke-width="5"/>
+    <!-- blazer -->
+    <path d="M90 700 Q100 470 255 430 L300 500 L345 430 Q500 470 510 700 Z" fill="#8c2f39" stroke="#1b1b1f" stroke-width="5"/>
+    <path d="M255 430 L300 500 L345 430 L320 440 L300 470 L280 440 Z" fill="#f2efe9" stroke="#1b1b1f" stroke-width="4"/>
+    <path d="M255 430 L235 560 L300 500 Z M345 430 L365 560 L300 500 Z" fill="#6f2430" stroke="#1b1b1f" stroke-width="4"/>
+    <!-- phone in hand -->
+    <path d="M410 700 L420 560 Q450 540 470 560 L480 700 Z" fill="#e2b08d" stroke="#1b1b1f" stroke-width="4"/>
+    <rect x="418" y="490" width="56" height="96" rx="10" fill="#222" stroke="#1b1b1f" stroke-width="4"/>
+    <rect x="426" y="500" width="40" height="70" rx="4" fill="#5bc0eb"/>
+    <ellipse cx="192" cy="270" rx="22" ry="34" fill="#d9a17c" stroke="#1b1b1f" stroke-width="5"/><ellipse cx="408" cy="270" rx="22" ry="34" fill="#d9a17c" stroke="#1b1b1f" stroke-width="5"/><path d="M255 360 L255 440 L345 440 L345 360 Z" fill="#d9a17c" stroke="#1b1b1f" stroke-width="5"/><path d="M255 380 Q300 410 345 380 L345 420 L255 420 Z" fill="#a8714f" opacity="0.8"/><path d="M200 230 Q200 120 300 120 Q400 120 400 230 L398 290 Q392 350 345 385 Q300 410 255 385 Q208 350 202 290 Z" fill="#d9a17c" stroke="#1b1b1f" stroke-width="5"/><path d="M330 125 Q400 135 400 230 L398 290 Q392 350 345 385 Q330 393 318 398 Q360 330 352 250 Q348 170 330 125 Z" fill="#a8714f" opacity="0.75"/><path d="M234 262 Q258 246 282 262 Q258 274 234 262 Z" fill="#f4f1ea" stroke="#1b1b1f" stroke-width="3.5"/><circle cx="260" cy="261" r="8" fill="#3a2416"/><circle cx="260" cy="261" r="3.5" fill="#1b1b1f"/><circle cx="263" cy="258" r="2" fill="#fff"/><path d="M318 262 Q342 246 366 262 Q342 274 318 262 Z" fill="#f4f1ea" stroke="#1b1b1f" stroke-width="3.5"/><circle cx="344" cy="261" r="8" fill="#3a2416"/><circle cx="344" cy="261" r="3.5" fill="#1b1b1f"/><circle cx="347" cy="258" r="2" fill="#fff"/><path d="M230 238 Q256 226 284 236" stroke="#1b1b1f" stroke-width="9" fill="none" stroke-linecap="round"/><path d="M316 236 Q344 226 370 238" stroke="#1b1b1f" stroke-width="9" fill="none" stroke-linecap="round"/><path d="M302 270 Q296 305 286 318 Q298 326 314 318" stroke="#1b1b1f" stroke-width="4" fill="none" stroke-linecap="round"/><path d="M268 344 Q300 368 332 344" stroke="#1b1b1f" stroke-width="5" fill="none" stroke-linecap="round"/>
+    <!-- fringe -->
+    <path d="M200 240 Q205 130 300 118 Q395 130 400 240 Q380 170 330 160 Q290 200 220 215 Z" fill="#2e221d" stroke="#1b1b1f" stroke-width="4"/>
+    <!-- earrings -->
+    <circle cx="192" cy="312" r="9" fill="#d4af37" stroke="#1b1b1f" stroke-width="3"/><circle cx="408" cy="312" r="9" fill="#d4af37" stroke="#1b1b1f" stroke-width="3"/>
+    <path d="M272 350 Q300 372 330 346" stroke="#9e2a2b" stroke-width="7" fill="none" stroke-linecap="round"/>
+    <rect x="150" y="585" width="300" height="88" rx="6" fill="#111" stroke="#eee" stroke-width="3"/>
+  <text x="300" y="625" text-anchor="middle" font-family="Courier New" font-weight="bold" font-size="30" fill="#f2f2f2">FRAU KAYA</text>
+  <text x="300" y="657" text-anchor="middle" font-family="Courier New" font-size="22" fill="#f4a6b0">SEKRETÄRIN</text></svg>`, P_LEON = `<svg style="width:100%;height:100%;display:block" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 700"><rect width="600" height="700" fill="#243634"/><line x1="0" y1="80" x2="600" y2="80" stroke="#ffffff" stroke-opacity="0.18" stroke-width="2"/><text x="18" y="72" font-family="Courier New" font-size="18" fill="#ffffff" fill-opacity="0.35">200</text><line x1="0" y1="140" x2="600" y2="140" stroke="#ffffff" stroke-opacity="0.18" stroke-width="2"/><text x="18" y="132" font-family="Courier New" font-size="18" fill="#ffffff" fill-opacity="0.35">190</text><line x1="0" y1="200" x2="600" y2="200" stroke="#ffffff" stroke-opacity="0.18" stroke-width="2"/><text x="18" y="192" font-family="Courier New" font-size="18" fill="#ffffff" fill-opacity="0.35">180</text><line x1="0" y1="260" x2="600" y2="260" stroke="#ffffff" stroke-opacity="0.18" stroke-width="2"/><text x="18" y="252" font-family="Courier New" font-size="18" fill="#ffffff" fill-opacity="0.35">170</text><line x1="0" y1="320" x2="600" y2="320" stroke="#ffffff" stroke-opacity="0.18" stroke-width="2"/><text x="18" y="312" font-family="Courier New" font-size="18" fill="#ffffff" fill-opacity="0.35">160</text><line x1="0" y1="380" x2="600" y2="380" stroke="#ffffff" stroke-opacity="0.18" stroke-width="2"/><text x="18" y="372" font-family="Courier New" font-size="18" fill="#ffffff" fill-opacity="0.35">150</text><line x1="0" y1="440" x2="600" y2="440" stroke="#ffffff" stroke-opacity="0.18" stroke-width="2"/><text x="18" y="432" font-family="Courier New" font-size="18" fill="#ffffff" fill-opacity="0.35">140</text><line x1="0" y1="500" x2="600" y2="500" stroke="#ffffff" stroke-opacity="0.18" stroke-width="2"/><text x="18" y="492" font-family="Courier New" font-size="18" fill="#ffffff" fill-opacity="0.35">130</text><line x1="0" y1="560" x2="600" y2="560" stroke="#ffffff" stroke-opacity="0.18" stroke-width="2"/><text x="18" y="552" font-family="Courier New" font-size="18" fill="#ffffff" fill-opacity="0.35">120</text><line x1="0" y1="620" x2="600" y2="620" stroke="#ffffff" stroke-opacity="0.18" stroke-width="2"/><text x="18" y="612" font-family="Courier New" font-size="18" fill="#ffffff" fill-opacity="0.35">110</text><line x1="0" y1="680" x2="600" y2="680" stroke="#ffffff" stroke-opacity="0.18" stroke-width="2"/><text x="18" y="672" font-family="Courier New" font-size="18" fill="#ffffff" fill-opacity="0.35">100</text>
+    <!-- hoodie -->
+    <path d="M80 700 Q90 470 240 425 Q300 455 360 425 Q510 470 520 700 Z" fill="#4a5a4f" stroke="#1b1b1f" stroke-width="5"/>
+    <path d="M200 445 Q300 520 400 445 Q380 470 300 490 Q220 470 200 445 Z" fill="#3a483f" stroke="#1b1b1f" stroke-width="4"/>
+    <path d="M270 490 L262 600 M330 490 L338 600" stroke="#e8e8e8" stroke-width="6" stroke-linecap="round"/>
+    <rect x="220" y="610" width="160" height="60" rx="8" fill="#3f4d44" stroke="#1b1b1f" stroke-width="4"/>
+    <ellipse cx="192" cy="270" rx="22" ry="34" fill="#f0c7a4" stroke="#1b1b1f" stroke-width="5"/><ellipse cx="408" cy="270" rx="22" ry="34" fill="#f0c7a4" stroke="#1b1b1f" stroke-width="5"/><path d="M255 360 L255 440 L345 440 L345 360 Z" fill="#f0c7a4" stroke="#1b1b1f" stroke-width="5"/><path d="M255 380 Q300 410 345 380 L345 420 L255 420 Z" fill="#c4936f" opacity="0.8"/><path d="M200 230 Q200 120 300 120 Q400 120 400 230 L398 290 Q392 350 345 385 Q300 410 255 385 Q208 350 202 290 Z" fill="#f0c7a4" stroke="#1b1b1f" stroke-width="5"/><path d="M330 125 Q400 135 400 230 L398 290 Q392 350 345 385 Q330 393 318 398 Q360 330 352 250 Q348 170 330 125 Z" fill="#c4936f" opacity="0.75"/><path d="M234 262 Q258 246 282 262 Q258 274 234 262 Z" fill="#f4f1ea" stroke="#1b1b1f" stroke-width="3.5"/><circle cx="260" cy="261" r="8" fill="#2e5d3a"/><circle cx="260" cy="261" r="3.5" fill="#1b1b1f"/><circle cx="263" cy="258" r="2" fill="#fff"/><path d="M318 262 Q342 246 366 262 Q342 274 318 262 Z" fill="#f4f1ea" stroke="#1b1b1f" stroke-width="3.5"/><circle cx="344" cy="261" r="8" fill="#2e5d3a"/><circle cx="344" cy="261" r="3.5" fill="#1b1b1f"/><circle cx="347" cy="258" r="2" fill="#fff"/><path d="M230 238 Q256 226 284 236" stroke="#1b1b1f" stroke-width="9" fill="none" stroke-linecap="round"/><path d="M316 236 Q344 226 370 238" stroke="#1b1b1f" stroke-width="9" fill="none" stroke-linecap="round"/><path d="M302 270 Q296 305 286 318 Q298 326 314 318" stroke="#1b1b1f" stroke-width="4" fill="none" stroke-linecap="round"/><path d="M272 350 Q305 360 332 342" stroke="#1b1b1f" stroke-width="5" fill="none" stroke-linecap="round"/>
+    <!-- messy hair -->
+    <path d="M196 250 Q180 150 230 120 L240 90 L270 115 L295 80 L318 112 L350 88 L360 122 Q420 140 404 250 Q395 190 360 165 Q320 185 270 170 Q225 180 196 250 Z" fill="#6b4226" stroke="#1b1b1f" stroke-width="5" stroke-linejoin="round"/>
+    <!-- green pen behind ear -->
+    <g transform="rotate(-35 420 230)"><rect x="405" y="160" width="16" height="120" rx="6" fill="#2e8b57" stroke="#1b1b1f" stroke-width="3.5"/><path d="M405 280 L413 300 L421 280 Z" fill="#d4af37" stroke="#1b1b1f" stroke-width="3"/></g>
+    <!-- earbud wire -->
+    <path d="M195 300 Q170 400 230 470" stroke="#f5f5f5" stroke-width="4" fill="none"/>
+    <rect x="150" y="585" width="300" height="88" rx="6" fill="#111" stroke="#eee" stroke-width="3"/>
+  <text x="300" y="625" text-anchor="middle" font-family="Courier New" font-weight="bold" font-size="30" fill="#f2f2f2">LEON FISCHER</text>
+  <text x="300" y="657" text-anchor="middle" font-family="Courier New" font-size="22" fill="#a8e6b8">SCHÜLERSPRECHER</text></svg>`, P_LAMPRECHT = `<svg style="width:100%;height:100%;display:block" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 700"><rect width="600" height="700" fill="#38322a"/><line x1="0" y1="80" x2="600" y2="80" stroke="#ffffff" stroke-opacity="0.18" stroke-width="2"/><text x="18" y="72" font-family="Courier New" font-size="18" fill="#ffffff" fill-opacity="0.35">200</text><line x1="0" y1="140" x2="600" y2="140" stroke="#ffffff" stroke-opacity="0.18" stroke-width="2"/><text x="18" y="132" font-family="Courier New" font-size="18" fill="#ffffff" fill-opacity="0.35">190</text><line x1="0" y1="200" x2="600" y2="200" stroke="#ffffff" stroke-opacity="0.18" stroke-width="2"/><text x="18" y="192" font-family="Courier New" font-size="18" fill="#ffffff" fill-opacity="0.35">180</text><line x1="0" y1="260" x2="600" y2="260" stroke="#ffffff" stroke-opacity="0.18" stroke-width="2"/><text x="18" y="252" font-family="Courier New" font-size="18" fill="#ffffff" fill-opacity="0.35">170</text><line x1="0" y1="320" x2="600" y2="320" stroke="#ffffff" stroke-opacity="0.18" stroke-width="2"/><text x="18" y="312" font-family="Courier New" font-size="18" fill="#ffffff" fill-opacity="0.35">160</text><line x1="0" y1="380" x2="600" y2="380" stroke="#ffffff" stroke-opacity="0.18" stroke-width="2"/><text x="18" y="372" font-family="Courier New" font-size="18" fill="#ffffff" fill-opacity="0.35">150</text><line x1="0" y1="440" x2="600" y2="440" stroke="#ffffff" stroke-opacity="0.18" stroke-width="2"/><text x="18" y="432" font-family="Courier New" font-size="18" fill="#ffffff" fill-opacity="0.35">140</text><line x1="0" y1="500" x2="600" y2="500" stroke="#ffffff" stroke-opacity="0.18" stroke-width="2"/><text x="18" y="492" font-family="Courier New" font-size="18" fill="#ffffff" fill-opacity="0.35">130</text><line x1="0" y1="560" x2="600" y2="560" stroke="#ffffff" stroke-opacity="0.18" stroke-width="2"/><text x="18" y="552" font-family="Courier New" font-size="18" fill="#ffffff" fill-opacity="0.35">120</text><line x1="0" y1="620" x2="600" y2="620" stroke="#ffffff" stroke-opacity="0.18" stroke-width="2"/><text x="18" y="612" font-family="Courier New" font-size="18" fill="#ffffff" fill-opacity="0.35">110</text><line x1="0" y1="680" x2="600" y2="680" stroke="#ffffff" stroke-opacity="0.18" stroke-width="2"/><text x="18" y="672" font-family="Courier New" font-size="18" fill="#ffffff" fill-opacity="0.35">100</text>
+    <!-- cardigan -->
+    <path d="M90 700 Q100 470 255 430 L300 470 L345 430 Q500 470 510 700 Z" fill="#b8862b" stroke="#1b1b1f" stroke-width="5"/>
+    <path d="M255 430 L300 470 L345 430 L330 700 L270 700 Z" fill="#5b6b7a" stroke="#1b1b1f" stroke-width="4"/>
+    <circle cx="282" cy="540" r="7" fill="#7a5a1c"/><circle cx="282" cy="600" r="7" fill="#7a5a1c"/><circle cx="282" cy="660" r="7" fill="#7a5a1c"/>
+    <!-- glasses chain -->
+    <path d="M222 268 Q200 420 280 470 Q300 480 320 470 Q400 420 378 268" stroke="#d4af37" stroke-width="3" fill="none" stroke-dasharray="6 5"/>
+    <!-- book under arm -->
+    <path d="M370 560 L500 520 L520 600 L390 640 Z" fill="#4b2e5e" stroke="#1b1b1f" stroke-width="4"/>
+    <path d="M378 590 L508 552" stroke="#e7d9a8" stroke-width="5"/>
+    <ellipse cx="192" cy="270" rx="22" ry="34" fill="#ecc3a3" stroke="#1b1b1f" stroke-width="5"/><ellipse cx="408" cy="270" rx="22" ry="34" fill="#ecc3a3" stroke="#1b1b1f" stroke-width="5"/><path d="M255 360 L255 440 L345 440 L345 360 Z" fill="#ecc3a3" stroke="#1b1b1f" stroke-width="5"/><path d="M255 380 Q300 410 345 380 L345 420 L255 420 Z" fill="#bf9272" opacity="0.8"/><path d="M200 230 Q200 120 300 120 Q400 120 400 230 L398 290 Q392 350 345 385 Q300 410 255 385 Q208 350 202 290 Z" fill="#ecc3a3" stroke="#1b1b1f" stroke-width="5"/><path d="M330 125 Q400 135 400 230 L398 290 Q392 350 345 385 Q330 393 318 398 Q360 330 352 250 Q348 170 330 125 Z" fill="#bf9272" opacity="0.75"/><path d="M234 262 Q258 246 282 262 Q258 274 234 262 Z" fill="#f4f1ea" stroke="#1b1b1f" stroke-width="3.5"/><circle cx="260" cy="261" r="8" fill="#4a6a8a"/><circle cx="260" cy="261" r="3.5" fill="#1b1b1f"/><circle cx="263" cy="258" r="2" fill="#fff"/><path d="M318 262 Q342 246 366 262 Q342 274 318 262 Z" fill="#f4f1ea" stroke="#1b1b1f" stroke-width="3.5"/><circle cx="344" cy="261" r="8" fill="#4a6a8a"/><circle cx="344" cy="261" r="3.5" fill="#1b1b1f"/><circle cx="347" cy="258" r="2" fill="#fff"/><path d="M230 238 Q256 226 284 236" stroke="#9b9b9b" stroke-width="9" fill="none" stroke-linecap="round"/><path d="M316 236 Q344 226 370 238" stroke="#9b9b9b" stroke-width="9" fill="none" stroke-linecap="round"/><path d="M302 270 Q296 305 286 318 Q298 326 314 318" stroke="#1b1b1f" stroke-width="4" fill="none" stroke-linecap="round"/><path d="M272 350 Q305 360 332 342" stroke="#1b1b1f" stroke-width="5" fill="none" stroke-linecap="round"/><path d="M232 280 Q240 290 236 300" stroke="#1b1b1f" stroke-width="2.5" fill="none" opacity="0.6"/><path d="M368 280 Q360 290 364 300" stroke="#1b1b1f" stroke-width="2.5" fill="none" opacity="0.6"/><path d="M262 330 Q255 345 262 356" stroke="#1b1b1f" stroke-width="2.5" fill="none" opacity="0.55"/><path d="M338 330 Q345 345 338 356" stroke="#1b1b1f" stroke-width="2.5" fill="none" opacity="0.55"/>
+    <!-- grey hair with bun and pencil -->
+    <path d="M198 255 Q190 140 300 118 Q410 140 402 255 Q395 175 340 160 Q300 150 260 160 Q205 175 198 255 Z" fill="#c4c4c4" stroke="#1b1b1f" stroke-width="5"/>
+    <circle cx="300" cy="100" r="48" fill="#b5b5b5" stroke="#1b1b1f" stroke-width="5"/>
+    <g transform="rotate(25 300 100)"><rect x="240" y="92" width="130" height="12" rx="3" fill="#e2b13c" stroke="#1b1b1f" stroke-width="3"/><path d="M370 92 L388 98 L370 104 Z" fill="#333"/></g>
+    <!-- round reading glasses, low on nose -->
+    <circle cx="262" cy="282" r="28" fill="#ffffff" fill-opacity="0.12" stroke="#1b1b1f" stroke-width="5"/>
+    <circle cx="338" cy="282" r="28" fill="#ffffff" fill-opacity="0.12" stroke="#1b1b1f" stroke-width="5"/>
+    <path d="M290 280 Q300 272 310 280" stroke="#1b1b1f" stroke-width="5" fill="none"/>
+    <rect x="150" y="585" width="300" height="88" rx="6" fill="#111" stroke="#eee" stroke-width="3"/>
+  <text x="300" y="625" text-anchor="middle" font-family="Courier New" font-weight="bold" font-size="30" fill="#f2f2f2">FRAU LAMPRECHT</text>
+  <text x="300" y="657" text-anchor="middle" font-family="Courier New" font-size="22" fill="#f2d28b">BIBLIOTHEKARIN</text></svg>`;
 const {avatar} = window.LEGAvatar;
 const KEY = 'leg-demo-v1';
 const HUT_XP = 300; // Demo: Holzhütte nach Kapitel 2
@@ -275,7 +379,7 @@ const ITEMS = [
 const COACH = {skin:'#f1c9a5',hair:'ponytail',hairCol:'#d8a84e',top:{type:'trikot',col:'#3fa58a',inner:'#ffffff',num:'C'},whistle:true,grin:true};
 
 // ---------- state ----------
-const fresh = () => ({v:1, tut:0, av:{skin:'#e8b58e',hair:'short',hairCol:'#5a3b24',scarf:null}, owned:[], eq:{}, coins:0, xp:0, house:1, flame:{n:0,last:null}, sound:false, fx:{chapter:0}, warm:false});
+const fresh = () => ({v:1, tut:0, av:{face:'a',skin:'#e8b58e',hair:'short',hairCol:'#5a3b24',scarf:null}, owned:[], eq:{}, coins:0, xp:0, house:1, flame:{n:0,last:null}, sound:false, fx:{chapter:0}, warm:false});
 let S;
 try { S = JSON.parse(localStorage.getItem(KEY)) || fresh(); } catch(e) { S = fresh(); }
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch(e) {} };
@@ -346,7 +450,7 @@ function vHome(){
       <div class="mcard" id="fxcard">
         <div style="display:flex;align-items:center;gap:14px"><div class="ico" style="background:#4a3f5c;border-color:#fff">${ico('search',28,'#fff')}</div><div style="display:flex;flex-direction:column;gap:3px"><span class="lbl">MISSION</span><b style="font-size:18px">Fall X – Die verschwundene Spendenkasse</b></div></div>
         <div style="display:flex;align-items:center;gap:12px"><div class="mbar" style="flex:1"><div style="width:${fxPct}%"></div></div><span style="font-size:14px;color:#e3dcea">Kapitel ${S.fx.chapter} von 8</span></div>
-        <button class="btn o" style="border-color:#fff" data-a="go" data-v="fallx">${S.fx.chapter===0?'Fall X starten':'Weiterspielen'}</button>
+        <button class="btn o" style="border-color:#fff" data-a="go" data-v="fallx">${S.fx.step===0?'Fall X starten':'Weiterspielen'}</button>
       </div>
       <div class="coachtip"><div class="coachface">${coachSvg()}</div><div style="display:flex;flex-direction:column;gap:3px"><small>COACH HANSEN</small><span style="font-size:15px">${S.warm?'„Stark aufgewärmt! Jetzt ab zu Fall X.“':'„Aufwärmen ist Pflicht!“'}</span></div></div>
     </aside>
@@ -372,10 +476,11 @@ function vShop(){
 function vAvatar(){
   const o = avatarObj(); const a = S.av; const tut = S.tut===2;
   return `<div class="page"><h1 class="h">${tut?'Gestalte deinen Avatar':'Aussehen ändern'}</h1>
-    <p class="lead">Hautfarbe, Haare und Kopftuch kannst du jederzeit kostenlos ändern.</p>
+    <p class="lead">Gesicht, Hautfarbe, Haare und Kopftuch kannst du jederzeit kostenlos ändern.</p>
     <div class="shop">
       <div class="preview">${avSvg(o,'big')}</div>
       <div style="flex:1;display:flex;flex-direction:column;gap:20px;min-width:0">
+        <div class="edsec"><h3>Gesicht</h3><div class="opts">${['a','b','c','d','e','f'].map(f=>`<button class="sw" style="width:78px;height:78px;border-radius:18px;background:#fff;overflow:hidden;${(a.face||'a')===f?'outline:4px solid var(--orange);outline-offset:3px':''}" data-a="av" data-k="face" data-v="${f}" aria-label="Gesicht ${f}">${headSvg(Object.assign({}, a, {face:f, grin:true}))}</button>`).join('')}</div></div>
         <div class="edsec"><h3>Hautfarbe</h3><div class="opts">${SKINS.map(c=>`<button class="sw ${a.skin===c?'on':''}" style="background:${c}" data-a="av" data-k="skin" data-v="${c}" aria-label="Hautfarbe"></button>`).join('')}</div></div>
         <div class="edsec ${a.scarf?'locked':''}"><h3>Frisur</h3><div class="opts">${STYLES.map(([k,l])=>`<button class="chip ${a.hair===k?'on':''}" data-a="av" data-k="hair" data-v="${k}">${l}</button>`).join('')}</div></div>
         <div class="edsec ${a.scarf?'locked':''}"><h3>Haarfarbe</h3><div class="opts">${HAIRCOLS.map(c=>`<button class="sw ${a.hairCol===c?'on':''}" style="background:${c}" data-a="av" data-k="hairCol" data-v="${c}" aria-label="Haarfarbe"></button>`).join('')}</div></div>
@@ -444,11 +549,271 @@ function tutorialModal(){
   else if (S.tut===1) modal(`<h2 class="h">Dein Passwort</h2><p>In der echten Version meldest du dich mit deiner Player-Nummer an und legst hier dein <b>eigenes Passwort</b> fest. Damit kannst du auf jedem Gerät weiterspielen.</p><p style="color:var(--muted)">In der Demo überspringen wir diesen Schritt.</p><button class="btn o big" data-a="tut">Weiter</button>`);
 }
 
+// ================= FALL X (Etappe 2: Kapitel 1 + Sidequest Brandt + Pinnwand) =================
+const SUS = [
+  {k:'brandt', name:'Herr Brandt', role:'Hausmeister', svg:P_BRANDT, facts:['Hat Schlüssel für alle Räume.','Trägt eine Brille.','War am Freitag bis 19 Uhr in der Schule.']},
+  {k:'kaya', name:'Frau Kaya', role:'Sekretärin', svg:P_KAYA, facts:['Arbeitet im Sekretariat. Dort stand die Kasse.','Hat viele Stempel auf dem Tisch.','Telefoniert gern und laut.']},
+  {k:'leon', name:'Leon Fischer', role:'Schülersprecher, Klasse 10', svg:P_LEON, facts:['Hat am Freitag das Geld gezählt.','Schreibt mit einem grünen Füller.','Will Detektiv werden.']},
+  {k:'lamprecht', name:'Frau Lamprecht', role:'Bibliothekarin', svg:P_LAMPRECHT, facts:['Leitet die Schulbibliothek.','Liebt Rätsel.','Hat am Basar Kuchen verkauft.']},
+];
+const WITNESS = {
+  brandt: 'Am Freitag war ich bis 19 Uhr in der Turnhalle und habe mit meiner Mannschaft trainiert. Leon war auch dabei. Den Schlüssel für das Sekretariat hatte ich gar nicht in der Tasche.',
+};
+const STEPS = ['berger','x','sus','t1','t2','t3','t4','t5','word','spur','end1','side','after'];
+const TASKS = {
+  t1: {type:'tapset', letter:'N', title:'Finde alle Nomen.',
+       tip:'Nomen sind Namen für Menschen, Tiere, Dinge und Gefühle. Man schreibt sie groß. Trick: Passt „der“, „die“ oder „das“ davor? Dann ist es ein Nomen.',
+       words:['kasse','heimlich','brief','schreiben','sekretariat','grün','fenster','schnell','geld','verstecken','schlüssel','leise','basar','rätsel','ehrlich','tinte','stempel','verdächtig','detektiv','suchen'],
+       ok:['kasse','brief','sekretariat','fenster','geld','schlüssel','basar','rätsel','tinte','stempel','detektiv'], weight:5},
+  t2: {type:'choice', letter:'T', title:'Groß oder klein?',
+       tip:'Nomen schreibt man groß. Alle anderen Wörter schreibt man klein – außer am Satzanfang.',
+       items:[['Die rote ___ war plötzlich weg.','Kasse','kasse',0],['Frau Kaya hat ___ geschrien.','Laut','laut',1],['Auf dem ___ lag ein Brief.','Tisch','tisch',0],['Der Brief war mit grüner ___ geschrieben.','Tinte','tinte',0],['Leon war am Freitag sehr ___.','Müde','müde',1],['Im ___ war ein Riss.','Fenster','fenster',0],['Herr Brandt hat den Raum ___.','Abgeschlossen','abgeschlossen',1],['Der ___ hat alle Schlüssel.','Hausmeister','hausmeister',0]]},
+  t3: {type:'suffix', letter:'E', title:'Mach ein Nomen daraus!',
+       tip:'Wörter mit den Endungen -heit, -keit, -ung, -nis und -schaft sind Nomen. Man schreibt sie groß.',
+       opts:['heit','keit','ung','nis','schaft'],
+       items:[['frei','die','Frei','heit'],['hoffen','die','Hoffn','ung'],['ehrlich','die','Ehrlich','keit'],['geheim','das','Geheim','nis'],['Freund','die','Freund','schaft'],['sauber','die','Sauber','keit']]},
+  t4: {type:'fix', letter:'I', title:'X hat Fehler gemacht!',
+       tip:'X hat einen zweiten Zettel versteckt. Darin sind 6 Fehler bei der Groß- und Kleinschreibung. Tippe die falschen Wörter an.',
+       text:'Liebe Detektive, ihr habt die erste {spur|Spur} gefunden. Gut gemacht! Aber das Rätsel wird jetzt schwerer. Die Kasse ist an einem sicheren {ort|Ort}. Dort ist es ruhig und {Still|still}. Niemand stört die Ruhe. In der {nacht|Nacht} ist dort kein Mensch. Ein {Echter|echter} Detektiv gibt nicht auf. Ich gebe euch einen kleinen {tipp|Tipp}: Achtet auf meine Tinte! X'},
+  t5: {type:'capall', letter:'T', title:'Alles kleingeschrieben!',
+       tip:'In diesem Bericht ist alles kleingeschrieben. Tippe alle Wörter an, die man großschreibt. Denk an die Nomen – und an die Satzanfänge!',
+       text:'Am Freitag war der Basar in der Aula. Viele Eltern kauften Kuchen und Kaffee. Am Abend zählte Leon das Geld. Dann brachte er die Kasse ins Sekretariat. Frau Kaya schloss die Tür ab.'},
+};
+const SIDE_BRANDT = {
+  intro:'Weißt du, was ich jede Woche mache? Ich trainiere eine Jugendmannschaft! Hier erzähle ich davon – aber alles ist kleingeschrieben. Tippe alle Nomen an. Ihre Anfangsbuchstaben verraten dir ein Wort.',
+  text:'meine freude ist riesig, wenn wir gewinnen. nach dem unterricht fahre ich sofort los. ich packe schnell meine sporttasche und meine schuhe ein. dann pumpe ich alle bälle auf. zuerst machen wir ein kurzes ausdauertraining. meine laune ist dann super. und danach hört man nur lautes lachen.',
+  nouns:['freude','unterricht','sporttasche','schuhe','bälle','ausdauertraining','laune','lachen'],
+};
+const strip = w => w.replace(/[.,!?:;„“"]/g,'');
+const fxStep = () => STEPS[S.fx.step] || 'after';
+function fxInit(){ S.fx = Object.assign({chapter:0, step:0, letters:[], susp:null, side:{}, spuren:[]}, S.fx||{}); if(!S.fx.letters) S.fx.letters=[]; if(!S.fx.side) S.fx.side={}; if(!S.fx.spuren) S.fx.spuren=[]; if(S.fx.step==null) S.fx.step=0; }
+fxInit();
+
+function fxTop(label){
+  const pin = S.fx.step >= STEPS.indexOf('sus')+1;
+  return `<div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap">
+    <button class="btn" data-a="go" data-v="home" aria-label="Zurück">${ico('back',22)}</button>
+    <span class="tag" style="font-size:14px;background:var(--purple);color:#fff;border-color:var(--purple)">FALL X</span>
+    <b class="h" style="font-size:20px">${label}</b>
+    ${pin?`<button class="btn" style="margin-left:auto" data-a="go" data-v="pinn">${ico('search',20)} Pinnwand</button>`:''}
+  </div>`;
+}
+function letterSlots(){
+  const order = ['t1','t2','t3','t4','t5'];
+  return `<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><span style="font-size:14px;font-weight:600;color:var(--muted)">Gefundene Buchstaben:</span>${order.map(k=>{ const got=S.fx.letters.includes(k); return `<span class="h" style="width:40px;height:44px;border:3px solid var(--ink);border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:22px;font-weight:700;background:${got?'#ffd23f':'#fff'}">${got?TASKS[k].letter:'?'}</span>`; }).join('')}</div>`;
+}
+function storyCard(inner, btn){ return `<div class="task" style="max-width:760px">${inner}<div><button class="btn o big" data-a="fxNext">${btn}</button></div></div>`; }
+function tipBox(t){ return `<div style="border:3px dashed var(--ink);border-radius:16px;background:#f3fbe9;padding:12px 16px;display:flex;gap:12px;align-items:flex-start"><div class="coachface" style="width:44px;height:44px">${coachSvg()}</div><span style="font-size:16px;line-height:1.45">${t}</span></div>`; }
+
+function vFx(){
+  const st = fxStep();
+  if (st==='berger') return fxTop('Kapitel 1: Ein Brief von Dr. Berger') + storyCard(`
+    <div style="background:#fff;border:3px solid var(--ink);border-radius:8px;padding:26px 30px;box-shadow:6px 6px 0 var(--ink);font-size:19px;line-height:1.55">
+      <div style="font-weight:700">Lindenschule</div><div style="color:var(--muted);font-size:16px;margin-bottom:16px">Die Schulleiterin · Dr. Hanna Berger</div>
+      <p style="margin:0 0 10px"><b>An das Detektivbüro der Klasse 8</b></p>
+      <p style="margin:0 0 10px">Liebe Detektivinnen und Detektive,</p>
+      <p style="margin:0 0 10px">ich brauche dringend eure Hilfe. Am Freitag hatten wir unseren Weihnachtsbasar. Wir haben <b>1.240 Euro</b> für das Tierheim gesammelt. Das Geld lag in einer roten Spendenkasse im Sekretariat.</p>
+      <p style="margin:0 0 10px">Am Montagmorgen war die Kasse weg. Auf dem Tisch lag nur ein Brief. Er ist von einer Person, die sich <b>„X“</b> nennt.</p>
+      <p style="margin:0 0 14px">Bitte findet die Spendenkasse – und findet heraus, wer X ist.</p>
+      <p style="margin:0">Vielen Dank!<br><i>Dr. Hanna Berger</i></p>
+    </div>`, 'Den Brief von X lesen');
+  if (st==='x') return fxTop('Kapitel 1: Ein Brief von Dr. Berger') + storyCard(`
+    <div style="background:#fffdf5;border:3px solid var(--ink);border-radius:8px;padding:26px 30px;box-shadow:6px 6px 0 var(--ink);font-family:'Courier New',monospace;font-size:19px;line-height:1.6">
+      <p style="margin:0 0 10px"><b>Liebe Detektive,</b></p>
+      <p style="margin:0 0 8px">die Spendenkasse ist sicher. Ich habe sie gut versteckt.</p>
+      <p style="margin:0 0 8px">Wo? Das steht in meinem Tresor.</p>
+      <p style="margin:0 0 8px">In jedem Kapitel bekommt ihr Rätsel von mir. Wer genau arbeitet, findet ein Lösungswort. Die Wörter öffnen am Ende den Tresor.</p>
+      <p style="margin:0 0 8px">Aber Vorsicht: Ein falscher Buchstabe – und die Spur ist kalt.</p>
+      <div style="text-align:right;font-size:64px;font-weight:700;color:#2e7d32;line-height:1">X</div>
+    </div>`, 'Wer könnte X sein?');
+  if (st==='sus') return fxTop('Die Verdächtigen') + `<div class="page"><p class="lead">Vier Personen waren am Freitag in der Nähe der Kasse. Eine von ihnen ist X. Ihre Steckbriefe hängen ab jetzt an deiner <b>Pinnwand</b>.</p>
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px">${SUS.map(s=>`<div class="panel" style="padding:12px;display:flex;flex-direction:column;gap:8px"><div style="border-radius:12px;overflow:hidden;border:2px solid var(--ink);aspect-ratio:6/7">${s.svg}</div><b class="h" style="font-size:20px">${s.name}</b><span style="color:var(--muted);font-size:14px">${s.role}</span><ul style="margin:0;padding-left:18px;font-size:15px;line-height:1.4">${s.facts.map(f=>`<li>${f}</li>`).join('')}</ul></div>`).join('')}</div>
+    <div><button class="btn o big" data-a="fxNext">Die Ermittlung beginnt</button></div></div>`;
+  if (TASKS[st]) return fxTop('Kapitel 1: Ein Brief von Dr. Berger') + vTask(st);
+  if (st==='word') return fxTop('Kapitel 1: Das Lösungswort') + vWord();
+  if (st==='spur') return fxTop('Kapitel 1: Die erste Spur') + storyCard(`
+    <div class="mcard" style="padding:22px"><span class="lbl">SPUR 1</span><b class="h" style="font-size:34px;letter-spacing:.12em">TINTE</b>
+    <p style="margin:0;font-size:18px;line-height:1.5;color:#e3dcea">Die Spurensicherung hat den Brief von X untersucht: Er ist mit <b style="color:#fff">grüner Tinte</b> geschrieben. Wer von den Verdächtigen könnte dazu passen? Schau auf deiner Pinnwand nach.</p></div>
+    ${tipBox('Die Spur steht jetzt auf deiner Pinnwand. Dort kannst du auch markieren, wen <b>du</b> verdächtigst. Du darfst deine Meinung jederzeit ändern.')}`, 'Weiter');
+  if (st==='end1') return fxTop('Kapitel 1 geschafft!') + storyCard(`
+    <h1 class="h" style="margin:0;font-size:32px">Kapitel 1 geschafft!</h1>
+    <p style="margin:0;font-size:19px;line-height:1.55">Ihr wollt gerade Schluss machen, da steht plötzlich <b>Herr Brandt</b> in der Tür. Er hält einen Zettel in der Hand.</p>
+    <p style="margin:0;font-size:19px;line-height:1.55;font-style:italic">„Könnt ihr mir kurz helfen? Dann erzähle ich euch auch, wo ich am Freitagabend war …“</p>`, 'Herrn Brandt helfen');
+  if (st==='side') return fxTop('Sidequest: Herr Brandt') + vSide();
+  return fxTop('Kapitel 2: Ein Fund unter dem Schreibtisch') + `<div class="task" style="max-width:760px">
+    <div class="mcard" style="padding:22px"><span class="lbl">VORSCHAU · KAPITEL 2</span><b class="h" style="font-size:24px">Ein Fund unter dem Schreibtisch</b>
+    <p style="margin:0;font-size:18px;line-height:1.5;color:#e3dcea">Unter dem Schreibtisch im Sekretariat liegt ein kleines, rundes Stück Glas. Es ist ganz dünn und ein bisschen gebogen. Wem gehört dieses Glas?</p></div>
+    <div class="panel" style="display:flex;gap:12px;align-items:center">${ico('lock',26)}<span style="font-size:17px">Kapitel 2 wird in Etappe 3 gebaut.</span></div>
+    <div style="display:flex;gap:12px;flex-wrap:wrap"><button class="btn o big" data-a="go" data-v="pinn">Zur Pinnwand</button><button class="btn big" data-a="go" data-v="home">Zum Zuhause</button></div></div>`;
+}
+
+// ---------- tasks ----------
+function vTask(k){
+  const T = TASKS[k], n = ['t1','t2','t3','t4','t5'].indexOf(k)+1;
+  ui.k = k;
+  let body = '';
+  if (T.type==='tapset') {
+    const sel = ui.sel||[];
+    body = `<div class="sentence" id="sent" style="font-size:24px">${T.words.map((w,i)=>`<button class="tok ${sel.includes(i)?'sel':''} ${ui.done&&T.ok.includes(w)?'ok':''}" data-a="ttok" data-v="${i}">${w}</button>`).join('')}</div>
+      <div style="font-size:15px;color:var(--muted)">Markiert: ${sel.length}</div>`;
+  } else if (T.type==='choice') {
+    const i = ui.i||0, it = T.items[i];
+    const opts = i%2 ? [[1,it[2]],[0,it[1]]] : [[0,it[1]],[1,it[2]]];
+    body = `<div style="font-size:15px;font-weight:600;color:var(--muted)">Satz ${i+1} von ${T.items.length}</div>
+      <div class="sentence" id="sent" style="font-size:28px">${it[0].replace('___', ui.done?`<span style="background:#c9f0b5;border:3px solid var(--ink);border-radius:10px;padding:2px 10px">${it[3]===0?it[1]:it[2]}</span>`:'<span style="display:inline-block;min-width:120px;border-bottom:4px solid var(--ink)">&nbsp;</span>')}</div>
+      ${ui.done?'':`<div style="display:flex;gap:16px;flex-wrap:wrap">${opts.map(([v,w])=>`<button class="btn big" style="font-size:24px;min-width:200px" data-a="tchoice" data-v="${v}">${w}</button>`).join('')}</div>`}`;
+  } else if (T.type==='suffix') {
+    const i = ui.i||0, it = T.items[i];
+    body = `<div style="font-size:15px;font-weight:600;color:var(--muted)">Wort ${i+1} von ${T.items.length}</div>
+      <div class="sentence" id="sent" style="font-size:30px;align-items:center"><span class="tok punct" style="font-weight:600">${it[0]}</span><span class="tok punct">→</span><span class="tok punct" style="font-weight:700">${it[1]} ${it[2]}${ui.done?`<span style="background:#c9f0b5;border-radius:6px;padding:0 4px">${it[3]}</span>`:'<span style="display:inline-block;min-width:80px;border-bottom:4px solid var(--ink)">&nbsp;</span>'}</span></div>
+      ${ui.done?'':`<div style="display:flex;gap:12px;flex-wrap:wrap">${T.opts.map(o=>`<button class="btn big" style="font-size:22px" data-a="tsuf" data-v="${o}">-${o}</button>`).join('')}</div>`}`;
+  } else if (T.type==='fix' || T.type==='capall') {
+    const toks = fixTokens(T); const sel = ui.sel||[];
+    body = `<div class="sentence" id="sent" style="font-size:22px;gap:8px;line-height:1.3">${toks.map((t,i)=>`<button class="tok ${sel.includes(i)?'sel':''} ${ui.done&&t.err?'ok':''}" style="padding:6px 10px" data-a="ttok" data-v="${i}">${ui.done&&t.err?t.right:t.show}</button>`).join('')}</div>
+      <div style="font-size:15px;color:var(--muted)">Markiert: ${sel.length}</div>`;
+  }
+  const multi = (T.type==='tapset'||T.type==='fix'||T.type==='capall');
+  const btn = ui.done ? `<button class="btn o big" data-a="tnext">${(T.type==='choice'||T.type==='suffix') && (ui.i||0) < T.items.length-1 ? 'Nächstes' : 'Fertig'}</button>`
+            : (multi ? `<button class="btn o big" data-a="tcheck" ${(ui.sel||[]).length?'':'disabled'}>Prüfen</button>` : '');
+  return `<div class="task">${letterSlots()}
+    <div class="qhead"><span class="tag">Aufgabe ${n} von 5</span></div>
+    <h1 class="h" style="margin:0;font-size:30px">${T.title}</h1>
+    ${tipBox(T.tip)}
+    ${body}
+    <div class="fb" id="fb">${ui.fb||''}</div>
+    <div>${btn}</div></div>`;
+}
+function fixTokens(T){
+  if (T._toks) return T._toks;
+  if (T.type==='fix') {
+    T._toks = T.text.split(' ').map(w => { const m = w.match(/^\{([^|]+)\|([^}]+)\}(.*)$/); return m ? {show:m[1]+m[3], right:m[2]+m[3], err:true} : {show:w, right:w, err:false}; });
+  } else {
+    T._toks = T.text.split(' ').map(w => { const big = /^[A-ZÄÖÜ]/.test(w); return {show:w.toLowerCase(), right:w, err:big}; });
+  }
+  return T._toks;
+}
+function itemPts(tries){ return tries<=1 ? 2 : tries===2 ? 1 : 0; }
+function taskCheckMulti(){
+  const T = TASKS[ui.k]; const sel = (ui.sel||[]).slice().sort((a,b)=>a-b);
+  let okIdx;
+  if (T.type==='tapset') okIdx = T.words.map((w,i)=>T.ok.includes(w)?i:-1).filter(i=>i>=0);
+  else okIdx = fixTokens(T).map((t,i)=>t.err?i:-1).filter(i=>i>=0);
+  ui.tries = (ui.tries||0)+1;
+  const wrong = sel.filter(i=>!okIdx.includes(i)).length, missing = okIdx.filter(i=>!sel.includes(i)).length;
+  if (!wrong && !missing) { ui.done=true; ui.pts = itemPts(ui.tries) * Math.min(okIdx.length, 6); ui.fb='<span style="color:#2e7d32">Alles richtig!</span>'; sGood(); render(); return; }
+  sBad();
+  ui.fb = wrong && missing ? `Fast! ${wrong===1?'Ein markiertes Wort ist':wrong+' markierte Wörter sind'} falsch, und es ${missing===1?'fehlt noch eines':'fehlen noch '+missing}.`
+        : wrong ? `Fast! ${wrong===1?'Ein markiertes Wort passt':wrong+' markierte Wörter passen'} nicht. Tippe ${wrong===1?'es':'sie'} nochmal an, um die Markierung zu entfernen.`
+        : `Gut! Es ${missing===1?'fehlt nur noch ein Wort':'fehlen noch '+missing+' Wörter'}.`;
+  render(); document.getElementById('sent')?.classList.add('shake');
+}
+function taskSingle(correct, explain){
+  ui.tries = (ui.tries||0)+1;
+  if (correct) { ui.done=true; ui.pts=(ui.pts||0)+itemPts(ui.tries); ui.fb=`<span style="color:#2e7d32">${explain}</span>`; sGood(); render(); }
+  else { sBad(); ui.fb='Nicht ganz – versuch es nochmal.'; render(); document.getElementById('sent')?.classList.add('shake'); }
+}
+function taskFinish(){
+  const T = TASKS[ui.k]; const coins = 5 + (ui.pts||0); const xp = 25;
+  if (!S.fx.letters.includes(ui.k)) S.fx.letters.push(ui.k);
+  S.fx.step++; reward(coins, xp);
+  modal(`<h2 class="h">Aufgabe geschafft!</h2><div style="display:flex;align-items:center;gap:16px"><span class="h" style="width:64px;height:72px;border:3px solid var(--ink);border-radius:14px;background:#ffd23f;display:flex;align-items:center;justify-content:center;font-size:38px;font-weight:700">${T.letter}</span><p>Du hast einen Buchstaben für das Lösungswort gefunden!</p></div><div class="reward"><div>${COIN} +${coins}</div><div>+${xp} XP</div></div><button class="btn o big" data-a="closeModalR">Weiter</button>`);
+  ui = {};
+}
+
+// ---------- word ----------
+function vWord(){
+  const pool = ui.pool || (ui.pool = ['N','T','E','I','T'].map((l,i)=>({l,i})));
+  const ans = ui.ans || (ui.ans = []);
+  return `<div class="task">
+    <h1 class="h" style="margin:0;font-size:30px">Ordne die Buchstaben zum Lösungswort.</h1>
+    ${tipBox('Tippe die Buchstaben in der richtigen Reihenfolge an. Kleiner Tipp: Damit schreibt man – zum Beispiel mit einem Füller.')}
+    <div style="display:flex;gap:10px;min-height:84px" id="sent">${[0,1,2,3,4].map(j=>`<span class="h" style="width:64px;height:76px;border:3px ${ans[j]!=null?'solid':'dashed'} var(--ink);border-radius:14px;display:flex;align-items:center;justify-content:center;font-size:38px;font-weight:700;background:${ui.done?'#c9f0b5':'#fff'}">${ans[j]!=null?pool[ans[j]].l:''}</span>`).join('')}</div>
+    <div style="display:flex;gap:10px">${pool.map((p,i)=>`<button class="h" data-a="wtile" data-v="${i}" ${ans.includes(i)||ui.done?'disabled':''} style="width:64px;height:76px;border:3px solid var(--ink);border-radius:14px;background:${ans.includes(i)?'#eef0f3':'#ffd23f'};font-size:38px;font-weight:700;cursor:pointer;opacity:${ans.includes(i)?.35:1}">${p.l}</button>`).join('')}</div>
+    <div class="fb" id="fb">${ui.fb||''}</div>
+    <div style="display:flex;gap:12px">${ui.done?`<button class="btn o big" data-a="fxNext">Weiter</button>`:`<button class="btn big" data-a="wclear">Löschen</button><button class="btn o big" data-a="wcheck" ${ans.length===5?'':'disabled'}>Prüfen</button>`}</div></div>`;
+}
+
+// ---------- sidequest ----------
+function vSide(){
+  const sd = SIDE_BRANDT, s = SUS[0];
+  if (ui.sideDone || S.fx.side.brandt) {
+    return `<div class="task" style="max-width:780px">
+      <div class="sentence" style="gap:6px">${'FUSSBALL'.split('').map(c=>`<span class="h" style="width:52px;height:60px;border:3px solid var(--ink);border-radius:12px;background:#ffd23f;display:flex;align-items:center;justify-content:center;font-size:30px;font-weight:700">${c}</span>`).join('')}</div>
+      <div class="panel" style="display:flex;gap:16px;align-items:flex-start;flex-wrap:wrap"><div style="width:120px;border-radius:12px;overflow:hidden;border:2px solid var(--ink)">${s.svg}</div><div style="flex:1;min-width:240px;display:flex;flex-direction:column;gap:8px"><span class="tag" style="align-self:flex-start;background:#ffe2c7">ZEUGENAUSSAGE</span><p style="margin:0;font-size:19px;line-height:1.5;font-style:italic">„${WITNESS.brandt}“</p><span style="font-size:14px;color:var(--muted)">Die Aussage steht jetzt auf deiner Pinnwand.</span></div></div>
+      <div><button class="btn o big" data-a="fxNext">Weiter</button></div></div>`;
+  }
+  const toks = sd.text.split(' '); const sel = ui.sel||[];
+  return `<div class="task" style="max-width:860px">
+    <div class="panel" style="display:flex;gap:16px;align-items:center;flex-wrap:wrap"><div style="width:96px;border-radius:12px;overflow:hidden;border:2px solid var(--ink)">${s.svg}</div><p style="flex:1;min-width:240px;margin:0;font-size:18px;line-height:1.5"><b>Herr Brandt:</b> „${sd.intro}“</p></div>
+    <div class="sentence" id="sent" style="font-size:22px;gap:8px;line-height:1.3">${toks.map((t,i)=>`<button class="tok ${sel.includes(i)?'sel':''}" style="padding:6px 10px" data-a="stok" data-v="${i}">${t}</button>`).join('')}</div>
+    <div style="font-size:15px;color:var(--muted)">Markiert: ${sel.length}</div>
+    <div class="fb" id="fb">${ui.fb||''}</div>
+    <div><button class="btn o big" data-a="scheck" ${sel.length?'':'disabled'}>Prüfen</button></div></div>`;
+}
+
+// ---------- pinnwand ----------
+function vPinn(){
+  const sp = S.fx.spuren.length ? S.fx.spuren.map(x=>`<div class="tcard" style="padding:10px 14px"><span class="tag" style="background:#ffd23f">${x.t}</span><span style="font-size:15px">${x.d}</span></div>`).join('') : `<span style="color:var(--muted)">Noch keine Spuren.</span>`;
+  return `<div class="page">
+    <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap"><button class="btn" data-a="go" data-v="fallx" aria-label="Zurück">${ico('back',22)}</button><h1 class="h" style="margin:0">Ermittlungs-Pinnwand</h1></div>
+    <p class="lead">Wen verdächtigst du? Markiere eine Person. Du kannst deine Meinung jederzeit ändern. Liegst du am Ende richtig, gibt es Extrapunkte.</p>
+    <div style="display:flex;flex-direction:column;gap:8px"><b class="h" style="font-size:20px">Spuren</b>${sp}</div>
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:14px">${SUS.map(s=>{
+      const on = S.fx.susp===s.k, w = S.fx.side[s.k];
+      return `<div class="panel" style="padding:12px;display:flex;flex-direction:column;gap:8px;${on?'outline:5px solid #e0413a;outline-offset:-2px;background:#fff4f2':''}">
+        <div style="border-radius:12px;overflow:hidden;border:2px solid var(--ink);aspect-ratio:6/7;position:relative">${s.svg}${on?'<span class="h" style="position:absolute;top:8px;right:8px;background:#e0413a;color:#fff;border:2px solid var(--ink);border-radius:10px;padding:4px 10px;font-weight:700;font-size:14px">VERDACHT</span>':''}</div>
+        <b class="h" style="font-size:20px">${s.name}</b><span style="color:var(--muted);font-size:14px">${s.role}</span>
+        <ul style="margin:0;padding-left:18px;font-size:15px;line-height:1.4">${s.facts.map(f=>`<li>${f}</li>`).join('')}</ul>
+        ${w?`<div style="background:#ffe2c7;border:2px solid var(--ink);border-radius:10px;padding:8px 10px;font-size:14px;line-height:1.4"><b>Zeugenaussage:</b> „${WITNESS[s.k]}“</div>`:`<div style="display:flex;gap:6px;align-items:center;color:#6b7280;font-size:14px">${ico('lock',16,'#6b7280')} Zeugenaussage noch offen</div>`}
+        <button class="btn ${on?'':'o'}" style="margin-top:auto" data-a="susp" data-v="${s.k}">${on?'Verdacht zurücknehmen':'Verdächtigen'}</button></div>`; }).join('')}</div></div>`;
+}
+
+// ---------- fall x events (called from main handler) ----------
+function fxEvent(a, v, b){
+  if (a==='fxNext') {
+    const st = fxStep();
+    if (st==='spur' && S.fx.chapter<1) { S.fx.chapter=1; reward(20, 30); }
+    S.fx.step++; save(); ui={}; render(); document.getElementById('main').scrollTop=0; return true;
+  }
+  if (a==='ttok') { if (ui.done) return true; const i=+v; ui.sel=ui.sel||[]; ui.sel = ui.sel.includes(i)? ui.sel.filter(x=>x!==i) : ui.sel.concat(i); ui.fb=''; render(); return true; }
+  if (a==='tcheck') { taskCheckMulti(); return true; }
+  if (a==='tchoice') { const T=TASKS[ui.k], it=T.items[ui.i||0]; const ok = (+v)===it[3]; const w = it[3]===0?it[1]:it[2]; taskSingle(ok, it[3]===0?`„${w}“ ist ein Nomen – also groß.`:`„${w}“ ist kein Nomen – also klein.`); return true; }
+  if (a==='tsuf') { const T=TASKS[ui.k], it=T.items[ui.i||0]; taskSingle(v===it[3], `${it[1]} ${it[2]}${it[3]} – ein Nomen, also groß!`); return true; }
+  if (a==='tnext') {
+    const T=TASKS[ui.k];
+    if ((T.type==='choice'||T.type==='suffix') && (ui.i||0) < T.items.length-1) { ui = {k:ui.k, i:(ui.i||0)+1, pts:ui.pts}; render(); return true; }
+    taskFinish(); return true;
+  }
+  if (a==='wtile') { if (ui.done) return true; ui.ans.push(+v); ui.fb=''; render(); return true; }
+  if (a==='wclear') { ui.ans=[]; ui.fb=''; render(); return true; }
+  if (a==='wcheck') {
+    const w = ui.ans.map(i=>ui.pool[i].l).join('');
+    if (w==='TINTE') { ui.done=true; ui.fb='<span style="color:#2e7d32">Richtig: TINTE!</span>'; sGood();
+      if (!S.fx.spuren.find(x=>x.t==='TINTE')) S.fx.spuren.push({t:'TINTE', d:'Der Brief von X ist mit grüner Tinte geschrieben.'});
+      reward(10, 20); render(); }
+    else { sBad(); ui.fb='Das ergibt noch kein Wort. Tippe auf „Löschen“ und versuch es nochmal.'; render(); document.getElementById('sent')?.classList.add('shake'); }
+    return true;
+  }
+  if (a==='stok') { const i=+v; ui.sel=ui.sel||[]; ui.sel = ui.sel.includes(i)? ui.sel.filter(x=>x!==i) : ui.sel.concat(i); ui.fb=''; render(); return true; }
+  if (a==='scheck') {
+    const toks = SIDE_BRANDT.text.split(' '); const okIdx = toks.map((t,i)=>SIDE_BRANDT.nouns.includes(strip(t))?i:-1).filter(i=>i>=0);
+    const sel = ui.sel||[]; ui.tries=(ui.tries||0)+1;
+    const wrong = sel.filter(i=>!okIdx.includes(i)).length, missing = okIdx.filter(i=>!sel.includes(i)).length;
+    if (!wrong && !missing) { ui.sideDone=true; S.fx.side.brandt=true; sGood(); reward(5+itemPts(ui.tries)*8, 40); render(); }
+    else { sBad(); ui.fb = wrong ? `Fast! ${wrong===1?'Ein markiertes Wort ist':wrong+' markierte Wörter sind'} kein Nomen.` : `Gut! Es ${missing===1?'fehlt noch ein Nomen':'fehlen noch '+missing+' Nomen'}.`; render(); document.getElementById('sent')?.classList.add('shake'); }
+    return true;
+  }
+  if (a==='susp') { S.fx.susp = S.fx.susp===v ? null : v; save(); render(); return true; }
+  if (a==='closeModalR') { closeModal(); render(); document.getElementById('main').scrollTop=0; return true; }
+  return false;
+}
+
+
 // ---------- render ----------
 function render(){
   let body = '';
   if (screen==='home') body=vHome(); else if (screen==='shop') body=vShop(); else if (screen==='avatar') body=vAvatar();
-  else if (screen==='missions') body=vMissions(); else if (screen==='fallx') body=vFallX(); else if (screen==='satz') body=vSatz();
+  else if (screen==='missions') body=vMissions(); else if (screen==='fallx') body=vFx(); else if (screen==='pinn') body=vPinn(); else if (screen==='satz') body=vSatz();
   else if (screen==='training') body=vTraining(); else if (screen==='city') body=vCity(); else if (screen==='warm') body=vWarm();
   const showNav = !(screen==='warm' || (screen==='avatar' && S.tut===2));
   document.getElementById('app').innerHTML = header() + `<main id="main">${body}</main>` + (showNav?nav():'');
@@ -476,6 +841,7 @@ function advanceTut(){
 document.addEventListener('click', e => {
   const b = e.target.closest('[data-a]'); if (!b) return;
   const a = b.dataset.a, v = b.dataset.v;
+  if (fxEvent(a, v, b)) return;
   if (a==='go') { if (S.tut<8 && S.tut!==6) { toast('Erst das Tutorial beenden'); return; } if (S.tut===6 && v!=='shop') { toast('Kauf dir zuerst etwas im Shop'); return; } go(v); }
   else if (a==='tut') { if (S.tut===6) { S.tut=7; save(); go('home'); return; } if (S.tut===7) { S.tut=8; save(); go('home'); return; } advanceTut(); }
   else if (a==='closeModal') closeModal();
@@ -515,7 +881,7 @@ document.addEventListener('click', e => {
   else if (a==='sound') { S.sound=!S.sound; save(); closeModal(); toast(S.sound?'Ton ist an':'Ton ist aus'); if(S.sound) sGood(); render(); }
   else if (a==='logout') { closeModal(); toast('Abmelden gibt es erst in der Version mit Login'); }
   else if (a==='resetAsk') modal(`<h2 class="h">Demo zurücksetzen?</h2><p>Alles wird gelöscht: Avatar, Münzen, Käufe und Fortschritt. Die nächste Person startet mit dem Tutorial.</p><div style="display:flex;gap:12px"><button class="btn o big" data-a="reset">Zurücksetzen</button><button class="btn big" data-a="closeModal">Abbrechen</button></div>`);
-  else if (a==='reset') { S=fresh(); save(); closeModal(); screen='home'; render(); tutorialModal(); }
+  else if (a==='reset') { S=fresh(); fxInit(); save(); closeModal(); screen='home'; render(); tutorialModal(); }
 });
 
 // ---------- start ----------
