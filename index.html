@@ -117,6 +117,28 @@ aside.today h2{margin:0;font-size:30px}
 .reward div{display:flex;align-items:center;gap:8px;border:3px solid var(--ink);border-radius:18px;padding:10px 16px;background:#fffbe6}
 .hl{position:relative;z-index:60;box-shadow:0 0 0 6px var(--orange)}
 .toast{position:fixed;left:50%;top:90px;transform:translateX(-50%);z-index:80;background:var(--ink);color:#fff;padding:12px 18px;border-radius:14px;font-weight:600}
+.key{min-width:0;height:58px;border:2px solid var(--ink);border-radius:10px;background:#fff;font-size:22px;font-weight:600;cursor:pointer;flex:1;max-width:72px;padding:0}
+.key.wide{max-width:96px;flex:1.4}
+.key.on{background:var(--orange)}
+.key.space{max-width:none;flex:5}
+.key.ok{max-width:none;flex:2;background:var(--orange);font-weight:700}
+.kbrow{display:flex;gap:6px;justify-content:center}
+.kb{display:flex;flex-direction:column;gap:6px;background:#e9edf2;border:3px solid var(--ink);border-radius:18px;padding:10px}
+.kbwrap{display:flex;flex-direction:column;gap:10px;max-width:820px}
+.kbshow{min-height:58px;border:3px solid var(--ink);border-radius:14px;background:#fff;font-size:28px;padding:8px 14px;display:flex;align-items:center;white-space:pre}
+.caret{display:inline-block;width:3px;height:30px;background:var(--orange);margin-left:2px;animation:blink 1s infinite}
+@keyframes blink{50%{opacity:0}}
+.gapbtn{width:28px;height:46px;border:2px dashed #9aa3ad;border-radius:8px;background:transparent;cursor:pointer;margin:0 2px;padding:0}
+.gapbtn.cut{background:var(--orange);border:2px solid var(--ink)}
+.gapbtn.bad{background:#ffd0d0}
+.grid{display:grid;gap:4px;border:3px solid var(--ink);border-radius:14px;padding:8px;background:#fff}
+.gcell{width:50px;height:50px;border:2px solid #cfd6dd;border-radius:8px;background:#fff;font-size:22px;font-weight:700;cursor:pointer;font-family:'Space Grotesk',Inter,sans-serif;padding:0;color:var(--ink)}
+.gcell.sel{background:#ffe2c7;border-color:var(--ink)}
+.gcell.ok{background:#c9f0b5;border-color:#2e7d32}
+.clz{min-width:72px;height:44px;border:3px solid var(--ink);border-radius:10px;background:#ffd23f;font-size:20px;font-weight:700;margin:0 4px;cursor:pointer;color:var(--ink)}
+.clz.ok{background:#c9f0b5}
+.clz.bad{background:#ffd0d0}
+.paperish{background:#fff;border:3px solid var(--ink);border-radius:12px;padding:18px 22px}
 /* portrait */
 @media (max-aspect-ratio: 1/1){
   .home{flex-direction:column;height:auto}
@@ -131,6 +153,8 @@ aside.today h2{margin:0;font-size:30px}
   .prog{order:5;max-width:none;flex-basis:100%}
   nav.menu button{font-size:12px;min-height:60px}
   .grid3{grid-template-columns:1fr}
+  .gcell{width:38px;height:38px;font-size:18px}
+  .key{height:50px;font-size:19px}
 }
 </style>
 </head>
@@ -337,7 +361,7 @@ const P_BRANDT = `<svg style="width:100%;height:100%;display:block" xmlns="http:
   <text x="300" y="657" text-anchor="middle" font-family="Courier New" font-size="22" fill="#f2d28b">BIBLIOTHEKARIN</text></svg>`;
 const {avatar} = window.LEGAvatar;
 const KEY = 'leg-demo-v1';
-const HUT_XP = 300; // Demo: Holzhütte nach Kapitel 2
+const HUT_XP = 600; // Demo: Holzhütte kommt fest am Ende von Kapitel 2
 
 // ---------- icons ----------
 const I = {
@@ -446,7 +470,7 @@ function vHome(){
     </section>
     <aside class="today">
       <h2 class="h">Heute</h2>
-      <div class="tcard"><div class="ico" style="background:#dbe8ff">${ico('lines')}</div><div class="txt"><b>Satz der Woche</b><span>Neuer Satz wartet auf dich</span></div><button class="btn" data-a="go" data-v="satz">Los</button></div>
+      <div class="tcard"><div class="ico" style="background:#dbe8ff">${ico('lines')}</div><div class="txt"><b>Satz der Woche</b><span>${(S.sw&&S.sw.step>=SW_STEPS.length-1)?'Geschafft – stark!':'Neuer Satz wartet auf dich'}</span></div><button class="btn" data-a="go" data-v="satz">Los</button></div>
       <div class="mcard" id="fxcard">
         <div style="display:flex;align-items:center;gap:14px"><div class="ico" style="background:#4a3f5c;border-color:#fff">${ico('search',28,'#fff')}</div><div style="display:flex;flex-direction:column;gap:3px"><span class="lbl">MISSION</span><b style="font-size:18px">Fall X – Die verschwundene Spendenkasse</b></div></div>
         <div style="display:flex;align-items:center;gap:12px"><div class="mbar" style="flex:1"><div style="width:${fxPct}%"></div></div><span style="font-size:14px;color:#e3dcea">Kapitel ${S.fx.chapter} von 8</span></div>
@@ -549,7 +573,7 @@ function tutorialModal(){
   else if (S.tut===1) modal(`<h2 class="h">Dein Passwort</h2><p>In der echten Version meldest du dich mit deiner Player-Nummer an und legst hier dein <b>eigenes Passwort</b> fest. Damit kannst du auf jedem Gerät weiterspielen.</p><p style="color:var(--muted)">In der Demo überspringen wir diesen Schritt.</p><button class="btn o big" data-a="tut">Weiter</button>`);
 }
 
-// ================= FALL X (Etappe 2: Kapitel 1 + Sidequest Brandt + Pinnwand) =================
+// ================= MISSIONEN: Fall X (Kapitel 1+2, Sidequest Brandt) + Satz der Woche =================
 const SUS = [
   {k:'brandt', name:'Herr Brandt', role:'Hausmeister', svg:P_BRANDT, facts:['Hat Schlüssel für alle Räume.','Trägt eine Brille.','War am Freitag bis 19 Uhr in der Schule.']},
   {k:'kaya', name:'Frau Kaya', role:'Sekretärin', svg:P_KAYA, facts:['Arbeitet im Sekretariat. Dort stand die Kasse.','Hat viele Stempel auf dem Tisch.','Telefoniert gern und laut.']},
@@ -559,38 +583,96 @@ const SUS = [
 const WITNESS = {
   brandt: 'Am Freitag war ich bis 19 Uhr in der Turnhalle und habe mit meiner Mannschaft trainiert. Leon war auch dabei. Den Schlüssel für das Sekretariat hatte ich gar nicht in der Tasche.',
 };
-const STEPS = ['berger','x','sus','t1','t2','t3','t4','t5','word','spur','end1','side','after'];
+const FX_STEPS = ['berger','x','sus','t1','t2','t3','t4','t5','word1','spur1','end1','side','k2intro','u1','u2','u3','u4','u5','u6','word2','spur2','end2','demoend'];
+const SW_STEPS = ['swintro','sw1','sw2','sw3','sw4','sw5','sw6a','sw6b','sw6c','sw7','swend'];
+const CH = {
+  1: {tasks:['t1','t2','t3','t4','t5'], word:'TINTE', hint:'Damit schreibt man – zum Beispiel mit einem Füller.', label:'Kapitel 1: Ein Brief von Dr. Berger'},
+  2: {tasks:['u1','u2','u3','u4','u5','u6'], word:'BRILLE', hint:'Man trägt sie auf der Nase.', label:'Kapitel 2: Ein Fund unter dem Schreibtisch'},
+};
+const SW_SENT = 'Der junge Schüler liest jeden Tag ein spannendes Buch in der Bibliothek.';
+const T_DASS = 'Das schreibt man mit einem s, wenn es ein <b>Artikel</b> oder <b>Pronomen</b> ist. Probe: Man kann es durch <b>dieses</b>, <b>jenes</b> oder <b>welches</b> ersetzen.<br><i>Das Glas (= Dieses Glas) ist klein.</i><br><br>Dass mit ss ist ein <b>Bindewort</b>. Es leitet einen Nebensatz ein, und davor steht ein <b>Komma</b>. Man kann es <b>nicht</b> ersetzen.<br><i>Ich weiß, dass X schlau ist.</i>';
+
 const TASKS = {
+  // ---------- Kapitel 1: Großschreibung ----------
   t1: {type:'tapset', letter:'N', title:'Finde alle Nomen.',
-       tip:'Nomen sind Namen für Menschen, Tiere, Dinge und Gefühle. Man schreibt sie groß. Trick: Passt „der“, „die“ oder „das“ davor? Dann ist es ein Nomen.',
+       tip:'<b>Nomen</b> sind Namen für Menschen, Tiere, Dinge und Gefühle. Man schreibt sie <b>groß</b>.<br><br>Trick: Passt „der“, „die“ oder „das“ davor? Dann ist es ein Nomen.<br><i>der Brief, die Kasse, das Geld</i>',
        words:['kasse','heimlich','brief','schreiben','sekretariat','grün','fenster','schnell','geld','verstecken','schlüssel','leise','basar','rätsel','ehrlich','tinte','stempel','verdächtig','detektiv','suchen'],
-       ok:['kasse','brief','sekretariat','fenster','geld','schlüssel','basar','rätsel','tinte','stempel','detektiv'], weight:5},
+       ok:['kasse','brief','sekretariat','fenster','geld','schlüssel','basar','rätsel','tinte','stempel','detektiv']},
   t2: {type:'choice', letter:'T', title:'Groß oder klein?',
-       tip:'Nomen schreibt man groß. Alle anderen Wörter schreibt man klein – außer am Satzanfang.',
-       items:[['Die rote ___ war plötzlich weg.','Kasse','kasse',0],['Frau Kaya hat ___ geschrien.','Laut','laut',1],['Auf dem ___ lag ein Brief.','Tisch','tisch',0],['Der Brief war mit grüner ___ geschrieben.','Tinte','tinte',0],['Leon war am Freitag sehr ___.','Müde','müde',1],['Im ___ war ein Riss.','Fenster','fenster',0],['Herr Brandt hat den Raum ___.','Abgeschlossen','abgeschlossen',1],['Der ___ hat alle Schlüssel.','Hausmeister','hausmeister',0]]},
+       tip:'Nomen schreibt man <b>groß</b>.<br>Alle anderen Wörter schreibt man <b>klein</b> – außer am Satzanfang.',
+       items:[['Die rote ___ war plötzlich weg.',['Kasse','kasse'],0],['Frau Kaya hat ___ geschrien.',['Laut','laut'],1],['Auf dem ___ lag ein Brief.',['Tisch','tisch'],0],['Der Brief war mit grüner ___ geschrieben.',['Tinte','tinte'],0],['Leon war am Freitag sehr ___.',['Müde','müde'],1],['Im ___ war ein Riss.',['Fenster','fenster'],0],['Herr Brandt hat den Raum ___.',['Abgeschlossen','abgeschlossen'],1],['Der ___ hat alle Schlüssel.',['Hausmeister','hausmeister'],0]],
+       explain:(it)=> it[2]===0 ? `„${it[1][0]}“ ist ein Nomen – also groß.` : `„${it[1][1]}“ ist kein Nomen – also klein.`},
   t3: {type:'suffix', letter:'E', title:'Mach ein Nomen daraus!',
-       tip:'Wörter mit den Endungen -heit, -keit, -ung, -nis und -schaft sind Nomen. Man schreibt sie groß.',
+       tip:'Wörter mit diesen Endungen sind <b>Nomen</b>. Man schreibt sie <b>groß</b>:<br><b>-heit, -keit, -ung, -nis, -schaft</b><br><br><i>frei → die Freiheit · hoffen → die Hoffnung</i>',
        opts:['heit','keit','ung','nis','schaft'],
        items:[['frei','die','Frei','heit'],['hoffen','die','Hoffn','ung'],['ehrlich','die','Ehrlich','keit'],['geheim','das','Geheim','nis'],['Freund','die','Freund','schaft'],['sauber','die','Sauber','keit']]},
   t4: {type:'fix', letter:'I', title:'X hat Fehler gemacht!',
-       tip:'X hat einen zweiten Zettel versteckt. Darin sind 6 Fehler bei der Groß- und Kleinschreibung. Tippe die falschen Wörter an.',
+       tip:'X hat einen zweiten Zettel versteckt. Darin sind <b>6 Fehler</b> bei der Groß- und Kleinschreibung.<br><br>Tippe die <b>falsch geschriebenen</b> Wörter an.',
        text:'Liebe Detektive, ihr habt die erste {spur|Spur} gefunden. Gut gemacht! Aber das Rätsel wird jetzt schwerer. Die Kasse ist an einem sicheren {ort|Ort}. Dort ist es ruhig und {Still|still}. Niemand stört die Ruhe. In der {nacht|Nacht} ist dort kein Mensch. Ein {Echter|echter} Detektiv gibt nicht auf. Ich gebe euch einen kleinen {tipp|Tipp}: Achtet auf meine Tinte! X'},
   t5: {type:'capall', letter:'T', title:'Alles kleingeschrieben!',
-       tip:'In diesem Bericht ist alles kleingeschrieben. Tippe alle Wörter an, die man großschreibt. Denk an die Nomen – und an die Satzanfänge!',
+       tip:'In diesem Bericht ist <b>alles</b> kleingeschrieben.<br><br>Tippe alle Wörter an, die man großschreibt. Denk an die <b>Nomen</b> – und an die <b>Satzanfänge</b>!',
        text:'Am Freitag war der Basar in der Aula. Viele Eltern kauften Kuchen und Kaffee. Am Abend zählte Leon das Geld. Dann brachte er die Kasse ins Sekretariat. Frau Kaya schloss die Tür ab.'},
+  // ---------- Kapitel 2: das/dass ----------
+  u1: {type:'choice', letter:'L', title:'das oder dass?', tip:T_DASS,
+       items:[['___ Glas lag unter dem Schreibtisch.',['Das','Dass'],0],['Frau Kaya sagt, ___ sie nichts gesehen hat.',['das','dass'],1],['Ist ___ ein Stück von einer Brille?',['das','dass'],0],['Wir hoffen, ___ wir X bald finden.',['das','dass'],1],['Herr Brandt glaubt, ___ jemand das Fenster offen gelassen hat.',['das','dass'],1],['___ Sekretariat war am Freitag abgeschlossen.',['Das','Dass'],0],['Es ist klar, ___ X die Schule gut kennt.',['das','dass'],1],['Leon zeigt uns ___ Foto vom Basar.',['das','dass'],0]],
+       explain:(it)=> it[2]===0 ? 'Hier passt „dieses“ – also das.' : 'Komma davor, nicht ersetzbar – also dass.'},
+  u2: {type:'choice', letter:'R', title:'Die Ersatzprobe', tip:'<b>Ersatzprobe:</b> Kannst du das Wort durch <b>dieses</b> oder <b>welches</b> ersetzen?<br><br>Ja → <b>das</b><br>Nein → <b>dass</b>',
+       items:[['Da__ Glas ist sehr dünn.',['Ja → das','Nein → dass'],0,'Das'],['Ich glaube, da__ es ein Brillenglas ist.',['Ja → das','Nein → dass'],1,'dass'],['Das ist das Glas, da__ wir gefunden haben.',['Ja → das','Nein → dass'],0,'das'],['Frau Lamprecht meint, da__ sie keine Zeit hatte.',['Ja → das','Nein → dass'],1,'dass'],['Wer hat da__ Fenster kaputt gemacht?',['Ja → das','Nein → dass'],0,'das'],['Es ist komisch, da__ niemand etwas gehört hat.',['Ja → das','Nein → dass'],1,'dass']],
+       gap:'da__', explain:(it)=> it[2]===0 ? `„${it[3]}“ – man kann „dieses/welches“ einsetzen.` : '„dass“ – man kann nichts einsetzen.'},
+  u3: {type:'comma', letter:'E', title:'Wo fehlt das Komma?', tip:'Vor <b>dass</b> steht <b>immer</b> ein Komma.<br><br>Tippe auf die Lücke, in die das Komma gehört.<br><i>Ich weiß<b>,</b> dass du schlau bist.</i>',
+       items:['Ich weiß dass du die Spur gefunden hast.','Herr Brandt sagt dass er in der Turnhalle war.','Wir glauben dass X die Brille verloren hat.','Es ist wichtig dass wir genau arbeiten.','Frau Kaya hofft dass die Kasse bald wieder da ist.']},
+  u4: {type:'fix', letter:'B', title:'Der dritte Zettel von X', tip:'Auf dem Tisch liegt ein neuer Zettel von X. Darin sind <b>5 Fehler</b> bei das und dass.<br><br>Tippe die <b>falschen</b> Wörter an.',
+       text:'Liebe Detektive, ich sehe, {das|dass} ihr fleißig seid. {Dass|Das} Glas unter dem Tisch habt ihr also gefunden. Glaubt ihr wirklich, {das|dass} es mir gehört? Vielleicht ist {dass|das} nur ein Trick. Ich weiß, dass ihr klug seid. Aber {das|dass} ihr mich findet, glaube ich nicht. X'},
+  u5: {type:'order', letter:'I', title:'Bau den Satz!', tip:'Bring die Wörter in die richtige Reihenfolge. Denk daran: Vor <b>dass</b> steht ein <b>Komma</b>.',
+       items:[['Ich','weiß',',','dass','Leon','Fußball','spielt','.'],['Frau Kaya','hofft',',','dass','die Kasse','bald','auftaucht','.'],['Wir','glauben',',','dass','X','eine Brille','trägt','.']]},
+  u6: {type:'cloze', letter:'L', title:'Der Bericht der Spurensicherung', tip:'Tippe auf jede Lücke, bis das richtige Wort dasteht: <b>das</b> oder <b>dass</b>. Dann tippe auf „Prüfen“.<br><br>Denk an die Ersatzprobe: dieses/welches passt → das.',
+       text:'Die Spurensicherung meldet: {Das} Glas ist ein Brillenglas. Es ist sicher, {dass} es von einer Brille stammt. {Das} Glas ist an einer Ecke kaputt. Wir vermuten, {dass} X die Brille am Freitag verloren hat. Wer trägt eine Brille? {Das} müssen wir jetzt herausfinden. Klar ist nur, {dass} X ganz in der Nähe war.'},
+  // ---------- Satz der Woche ----------
+  sw1: {type:'split', title:'Wie viele Satzglieder hat der Satz?', tip:'<b>Satzglieder</b> sind Wörter oder Wortgruppen, die beim Umstellen immer zusammenbleiben.<br><br>Tippe auf die Lücken zwischen den Satzgliedern, um sie zu trennen.<br>Tipp: Das Verb (Prädikat) ist immer ein eigenes Satzglied.',
+        words:SW_SENT.replace('.','').split(' '), cuts:[2,3,5,8]},
+  sw2: {type:'choice', title:'Wie heißen die Satzglieder?', tip:'So findest du die Satzglieder mit Fragen:<br><b>Subjekt</b>: Wer oder was?<br><b>Prädikat</b>: Was tut jemand?<br><b>Akkusativobjekt</b>: Wen oder was?<br><b>Adverbiale Bestimmung der Zeit</b>: Wann?<br><b>Adverbiale Bestimmung des Ortes</b>: Wo?',
+        opts5:['Subjekt','Prädikat','Akkusativobjekt','Adverbiale Bestimmung der Zeit','Adverbiale Bestimmung des Ortes'],
+        items:[['Der junge Schüler',0],['liest',1],['jeden Tag',3],['ein spannendes Buch',2],['in der Bibliothek',4]]},
+  sw3: {type:'order', title:'Die Umstellprobe', tip:'Stelle den Satz um: Er soll mit <b>„Jeden …“</b> beginnen.<br><br>Beim Umstellen bleibt das Prädikat (das Verb) immer an <b>zweiter</b> Stelle.<br>Achtung: Ein Wort fehlt – das tippst du danach selbst ein!',
+        umstell:true, tiles:['Jeden ___','liest','der junge Schüler','ein spannendes Buch','in der Bibliothek'], gapWord:'Tag'},
+  sw4: {type:'kbtask', title:'Der Infinitiv', tip:'Der <b>Infinitiv</b> ist die Grundform eines Verbs. So steht es im Wörterbuch.<br><i>er schreibt → schreiben · sie läuft → laufen</i>',
+        prompt:'Im Satz steht „liest“. Wie heißt der Infinitiv?', answer:'lesen', caseHint:'Verben schreibt man klein.'},
+  sw5: {type:'choice', title:'Die Personalformen', tip:'Das Verb verändert sich je nach Person.<br><i>ich lese, du liest …</i><br><br>Wähle für jede Person die richtige Form.',
+        items:[['ich ___',['lese','liest','lesen','lest'],0],['du ___',['lese','liest','lesen','lest'],1],['er / sie / es ___',['lese','liest','lesen','lest'],1],['wir ___',['lese','liest','lesen','lest'],2],['ihr ___',['lese','liest','lesen','lest'],3],['sie ___',['lese','liest','lesen','lest'],2]],
+        explain:(it)=> `Richtig: ${it[0].replace('___', it[1][it[2]])}`},
+  sw6a: {type:'tapset', title:'Wortarten: Finde alle Nomen.', tip:'Jetzt geht es um <b>Wortarten</b>. In drei Runden suchst du Nomen, Verben und Adjektive.<br><br><b>Nomen</b>: Man kann „der, die, das“ davor setzen.<br><b>Verben</b>: Sie sagen, was jemand tut.<br><b>Adjektive</b>: Sie sagen, wie etwas ist.',
+        words:SW_SENT.replace('.','').split(' '), ok:['Schüler','Tag','Buch','Bibliothek']},
+  sw6b: {type:'tapset', noIntro:true, title:'Wortarten: Finde das Verb.', tip:'<b>Verben</b> sagen, was jemand tut.', words:SW_SENT.replace('.','').split(' '), ok:['liest']},
+  sw6c: {type:'tapset', noIntro:true, title:'Wortarten: Finde alle Adjektive.', tip:'<b>Adjektive</b> sagen, wie jemand oder etwas ist.', words:SW_SENT.replace('.','').split(' '), ok:['junge','spannendes']},
+  sw7: {type:'slots', title:'Die Zeitformen', tip:'Der Satz steht im <b>Präsens</b>. Setze ihn in andere Zeitformen.<br><br><b>Präteritum</b>: er las<br><b>Perfekt</b>: er hat … gelesen<br><b>Plusquamperfekt</b>: er hatte … gelesen<br><b>Futur</b>: er wird … lesen',
+        items:[{name:'Präteritum', text:'Der junge Schüler ___ jeden Tag ein spannendes Buch in der Bibliothek.', slots:[[['las','liest','lese'],0]]},
+               {name:'Perfekt', text:'Der junge Schüler ___ jeden Tag ein spannendes Buch in der Bibliothek ___.', slots:[[['hat','ist','wird'],0],[['gelesen','lesen','gelest'],0]]},
+               {name:'Plusquamperfekt', text:'Der junge Schüler ___ jeden Tag ein spannendes Buch in der Bibliothek ___.', slots:[[['hat','hatte','war'],1],[['las','gelesen','lesen'],1]]},
+               {name:'Futur', text:'Der junge Schüler ___ jeden Tag ein spannendes Buch in der Bibliothek ___.', slots:[[['hat','wird','würde'],1],[['gelesen','las','lesen'],2]]}]},
 };
 const SIDE_BRANDT = {
-  intro:'Weißt du, was ich jede Woche mache? Ich trainiere eine Jugendmannschaft! Hier erzähle ich davon – aber alles ist kleingeschrieben. Tippe alle Nomen an. Ihre Anfangsbuchstaben verraten dir ein Wort.',
+  intro:'Weißt du, was ich jede Woche mache? Ich trainiere eine Jugendmannschaft! Hier erzähle ich davon – aber alles ist kleingeschrieben. Tippe alle <b>Nomen</b> an. Ihre Anfangsbuchstaben verraten dir ein Wort.',
+  warn:'Achtung: Auch die <b>Satzanfänge</b> sind kleingeschrieben. Die musst du aber <b>nicht</b> markieren – gesucht sind nur die Nomen.',
   text:'meine freude ist riesig, wenn wir gewinnen. nach dem unterricht fahre ich sofort los. ich packe schnell meine sporttasche und meine schuhe ein. dann pumpe ich alle bälle auf. zuerst machen wir ein kurzes ausdauertraining. meine laune ist dann super. und danach hört man nur lautes lachen.',
   nouns:['freude','unterricht','sporttasche','schuhe','bälle','ausdauertraining','laune','lachen'],
+  word:'FUSSBALL',
+  grid:['BALL','TOR','ECKE','TRIKOT','ELFMETER','FOUL'],
 };
 const strip = w => w.replace(/[.,!?:;„“"]/g,'');
-const fxStep = () => STEPS[S.fx.step] || 'after';
-function fxInit(){ S.fx = Object.assign({chapter:0, step:0, letters:[], susp:null, side:{}, spuren:[]}, S.fx||{}); if(!S.fx.letters) S.fx.letters=[]; if(!S.fx.side) S.fx.side={}; if(!S.fx.spuren) S.fx.spuren=[]; if(S.fx.step==null) S.fx.step=0; }
+const fxStep = () => FX_STEPS[S.fx.step] || 'demoend';
+const swStep = () => SW_STEPS[S.sw.step] || 'swend';
+function fxInit(){
+  S.fx = Object.assign({chapter:0, step:0, letters:[], susp:null, side:{}, spuren:[]}, S.fx||{});
+  ['letters','spuren'].forEach(k=>{ if(!Array.isArray(S.fx[k])) S.fx[k]=[]; });
+  if(!S.fx.side) S.fx.side={}; if(S.fx.step==null) S.fx.step=0;
+  S.sw = Object.assign({step:0}, S.sw||{});
+}
 fxInit();
+const chapterOf = k => CH[1].tasks.includes(k) ? 1 : CH[2].tasks.includes(k) ? 2 : 0;
 
+// ---------- shared pieces ----------
 function fxTop(label){
-  const pin = S.fx.step >= STEPS.indexOf('sus')+1;
+  const pin = S.fx.step >= FX_STEPS.indexOf('sus')+1;
   return `<div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap">
     <button class="btn" data-a="go" data-v="home" aria-label="Zurück">${ico('back',22)}</button>
     <span class="tag" style="font-size:14px;background:var(--purple);color:#fff;border-color:var(--purple)">FALL X</span>
@@ -598,157 +680,254 @@ function fxTop(label){
     ${pin?`<button class="btn" style="margin-left:auto" data-a="go" data-v="pinn">${ico('search',20)} Pinnwand</button>`:''}
   </div>`;
 }
-function letterSlots(){
-  const order = ['t1','t2','t3','t4','t5'];
-  return `<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><span style="font-size:14px;font-weight:600;color:var(--muted)">Gefundene Buchstaben:</span>${order.map(k=>{ const got=S.fx.letters.includes(k); return `<span class="h" style="width:40px;height:44px;border:3px solid var(--ink);border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:22px;font-weight:700;background:${got?'#ffd23f':'#fff'}">${got?TASKS[k].letter:'?'}</span>`; }).join('')}</div>`;
+function swTop(){
+  const n = Math.max(0, Math.min(7, ['sw1','sw2','sw3','sw4','sw5','sw6a','sw6b','sw6c','sw7'].indexOf(swStep())));
+  const part = {sw1:1,sw2:2,sw3:3,sw4:4,sw5:5,sw6a:6,sw6b:6,sw6c:6,sw7:7}[swStep()];
+  return `<div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap">
+    <button class="btn" data-a="go" data-v="home" aria-label="Zurück">${ico('back',22)}</button>
+    <span class="tag" style="font-size:14px;background:#dbe8ff">SATZ DER WOCHE</span>
+    ${part?`<b class="h" style="font-size:20px">Teil ${part} von 7</b>`:''}
+  </div>
+  <div class="panel" style="padding:12px 18px"><span class="h" style="font-size:22px">${SW_SENT}</span></div>`;
+}
+function letterSlots(ch){
+  return `<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><span style="font-size:14px;font-weight:600;color:var(--muted)">Gefundene Buchstaben:</span>${CH[ch].tasks.map(k=>{ const got=S.fx.letters.includes(k); return `<span class="h" style="width:40px;height:44px;border:3px solid var(--ink);border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:22px;font-weight:700;background:${got?'#ffd23f':'#fff'}">${got?TASKS[k].letter:'?'}</span>`; }).join('')}</div>`;
 }
 function storyCard(inner, btn){ return `<div class="task" style="max-width:760px">${inner}<div><button class="btn o big" data-a="fxNext">${btn}</button></div></div>`; }
 function tipBox(t){ return `<div style="border:3px dashed var(--ink);border-radius:16px;background:#f3fbe9;padding:12px 16px;display:flex;gap:12px;align-items:flex-start"><div class="coachface" style="width:44px;height:44px">${coachSvg()}</div><span style="font-size:16px;line-height:1.45">${t}</span></div>`; }
+function paper(inner, mono){ return `<div style="background:${mono?'#fffdf5':'#fff'};border:3px solid var(--ink);border-radius:8px;padding:26px 30px;box-shadow:6px 6px 0 var(--ink);font-size:19px;line-height:1.55;${mono?"font-family:'Courier New',monospace":''}">${inner}</div>`; }
 
-function vFx(){
-  const st = fxStep();
-  if (st==='berger') return fxTop('Kapitel 1: Ein Brief von Dr. Berger') + storyCard(`
-    <div style="background:#fff;border:3px solid var(--ink);border-radius:8px;padding:26px 30px;box-shadow:6px 6px 0 var(--ink);font-size:19px;line-height:1.55">
-      <div style="font-weight:700">Lindenschule</div><div style="color:var(--muted);font-size:16px;margin-bottom:16px">Die Schulleiterin · Dr. Hanna Berger</div>
-      <p style="margin:0 0 10px"><b>An das Detektivbüro der Klasse 8</b></p>
-      <p style="margin:0 0 10px">Liebe Detektivinnen und Detektive,</p>
-      <p style="margin:0 0 10px">ich brauche dringend eure Hilfe. Am Freitag hatten wir unseren Weihnachtsbasar. Wir haben <b>1.240 Euro</b> für das Tierheim gesammelt. Das Geld lag in einer roten Spendenkasse im Sekretariat.</p>
-      <p style="margin:0 0 10px">Am Montagmorgen war die Kasse weg. Auf dem Tisch lag nur ein Brief. Er ist von einer Person, die sich <b>„X“</b> nennt.</p>
-      <p style="margin:0 0 14px">Bitte findet die Spendenkasse – und findet heraus, wer X ist.</p>
-      <p style="margin:0">Vielen Dank!<br><i>Dr. Hanna Berger</i></p>
-    </div>`, 'Den Brief von X lesen');
-  if (st==='x') return fxTop('Kapitel 1: Ein Brief von Dr. Berger') + storyCard(`
-    <div style="background:#fffdf5;border:3px solid var(--ink);border-radius:8px;padding:26px 30px;box-shadow:6px 6px 0 var(--ink);font-family:'Courier New',monospace;font-size:19px;line-height:1.6">
-      <p style="margin:0 0 10px"><b>Liebe Detektive,</b></p>
-      <p style="margin:0 0 8px">die Spendenkasse ist sicher. Ich habe sie gut versteckt.</p>
-      <p style="margin:0 0 8px">Wo? Das steht in meinem Tresor.</p>
-      <p style="margin:0 0 8px">In jedem Kapitel bekommt ihr Rätsel von mir. Wer genau arbeitet, findet ein Lösungswort. Die Wörter öffnen am Ende den Tresor.</p>
-      <p style="margin:0 0 8px">Aber Vorsicht: Ein falscher Buchstabe – und die Spur ist kalt.</p>
-      <div style="text-align:right;font-size:64px;font-weight:700;color:#2e7d32;line-height:1">X</div>
-    </div>`, 'Wer könnte X sein?');
-  if (st==='sus') return fxTop('Die Verdächtigen') + `<div class="page"><p class="lead">Vier Personen waren am Freitag in der Nähe der Kasse. Eine von ihnen ist X. Ihre Steckbriefe hängen ab jetzt an deiner <b>Pinnwand</b>.</p>
-    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px">${SUS.map(s=>`<div class="panel" style="padding:12px;display:flex;flex-direction:column;gap:8px"><div style="border-radius:12px;overflow:hidden;border:2px solid var(--ink);aspect-ratio:6/7">${s.svg}</div><b class="h" style="font-size:20px">${s.name}</b><span style="color:var(--muted);font-size:14px">${s.role}</span><ul style="margin:0;padding-left:18px;font-size:15px;line-height:1.4">${s.facts.map(f=>`<li>${f}</li>`).join('')}</ul></div>`).join('')}</div>
-    <div><button class="btn o big" data-a="fxNext">Die Ermittlung beginnt</button></div></div>`;
-  if (TASKS[st]) return fxTop('Kapitel 1: Ein Brief von Dr. Berger') + vTask(st);
-  if (st==='word') return fxTop('Kapitel 1: Das Lösungswort') + vWord();
-  if (st==='spur') return fxTop('Kapitel 1: Die erste Spur') + storyCard(`
-    <div class="mcard" style="padding:22px"><span class="lbl">SPUR 1</span><b class="h" style="font-size:34px;letter-spacing:.12em">TINTE</b>
-    <p style="margin:0;font-size:18px;line-height:1.5;color:#e3dcea">Die Spurensicherung hat den Brief von X untersucht: Er ist mit <b style="color:#fff">grüner Tinte</b> geschrieben. Wer von den Verdächtigen könnte dazu passen? Schau auf deiner Pinnwand nach.</p></div>
-    ${tipBox('Die Spur steht jetzt auf deiner Pinnwand. Dort kannst du auch markieren, wen <b>du</b> verdächtigst. Du darfst deine Meinung jederzeit ändern.')}`, 'Weiter');
-  if (st==='end1') return fxTop('Kapitel 1 geschafft!') + storyCard(`
-    <h1 class="h" style="margin:0;font-size:32px">Kapitel 1 geschafft!</h1>
-    <p style="margin:0;font-size:19px;line-height:1.55">Ihr wollt gerade Schluss machen, da steht plötzlich <b>Herr Brandt</b> in der Tür. Er hält einen Zettel in der Hand.</p>
-    <p style="margin:0;font-size:19px;line-height:1.55;font-style:italic">„Könnt ihr mir kurz helfen? Dann erzähle ich euch auch, wo ich am Freitagabend war …“</p>`, 'Herrn Brandt helfen');
-  if (st==='side') return fxTop('Sidequest: Herr Brandt') + vSide();
-  return fxTop('Kapitel 2: Ein Fund unter dem Schreibtisch') + `<div class="task" style="max-width:760px">
-    <div class="mcard" style="padding:22px"><span class="lbl">VORSCHAU · KAPITEL 2</span><b class="h" style="font-size:24px">Ein Fund unter dem Schreibtisch</b>
-    <p style="margin:0;font-size:18px;line-height:1.5;color:#e3dcea">Unter dem Schreibtisch im Sekretariat liegt ein kleines, rundes Stück Glas. Es ist ganz dünn und ein bisschen gebogen. Wem gehört dieses Glas?</p></div>
-    <div class="panel" style="display:flex;gap:12px;align-items:center">${ico('lock',26)}<span style="font-size:17px">Kapitel 2 wird in Etappe 3 gebaut.</span></div>
-    <div style="display:flex;gap:12px;flex-wrap:wrap"><button class="btn o big" data-a="go" data-v="pinn">Zur Pinnwand</button><button class="btn big" data-a="go" data-v="home">Zum Zuhause</button></div></div>`;
+// ---------- LEG keyboard ----------
+const KB_ROWS = [['q','w','e','r','t','z','u','i','o','p','ü'],['a','s','d','f','g','h','j','k','l','ö','ä'],['⇧','y','x','c','v','b','n','m','ß','⌫']];
+function keyboard(){
+  const t = ui.kb||''; const sh = !!ui.shift;
+  const key = (c) => {
+    if (c==='⇧') return `<button class="key wide ${sh?'on':''}" data-a="kbShift" aria-label="Großbuchstabe">⇧</button>`;
+    if (c==='⌫') return `<button class="key wide" data-a="kbBack" aria-label="Löschen">⌫</button>`;
+    const out = sh ? (c==='ß'?'ß':c.toUpperCase()) : c;
+    return `<button class="key" data-a="kbKey" data-v="${out}">${out}</button>`;
+  };
+  return `<div class="kbwrap">
+    <div class="kbshow ${ui.kbBad?'shake':''}" id="kbshow">${t?t.replace(/</g,'&lt;'):'<span style="color:#9aa3ad">tippe hier …</span>'}<span class="caret"></span></div>
+    <div class="kb">${KB_ROWS.map(r=>`<div class="kbrow">${r.map(key).join('')}</div>`).join('')}
+    <div class="kbrow"><button class="key space" data-a="kbKey" data-v=" ">Leertaste</button><button class="key ok" data-a="kbOk">Fertig</button></div></div></div>`;
 }
 
-// ---------- tasks ----------
-function vTask(k){
-  const T = TASKS[k], n = ['t1','t2','t3','t4','t5'].indexOf(k)+1;
-  ui.k = k;
+// ---------- Merkkasten first ----------
+function introScreen(T){
+  return `<div class="task" style="max-width:760px">
+    <span class="tag" style="align-self:flex-start;background:#f3fbe9;font-size:14px">MERKKASTEN</span>
+    <h1 class="h" style="margin:0;font-size:32px">${T.title}</h1>
+    <div style="border:3px solid var(--ink);border-radius:22px;background:#f3fbe9;padding:22px 24px;display:flex;gap:16px;align-items:flex-start;box-shadow:0 6px 0 var(--ink)"><div class="coachface" style="width:70px;height:70px">${coachSvg()}</div><div style="font-size:20px;line-height:1.55">${T.tip}</div></div>
+    <div><button class="btn o big" data-a="taskGo">Verstanden – los geht’s</button></div></div>`;
+}
+
+// ---------- task renderer ----------
+function vTask(k, header){
+  const T = TASKS[k]; ui.k = k;
+  if (!ui.started && !T.noIntro) return header + introScreen(T);
+  const ch = chapterOf(k);
   let body = '';
+  const sel = ui.sel||[];
   if (T.type==='tapset') {
-    const sel = ui.sel||[];
     body = `<div class="sentence" id="sent" style="font-size:24px">${T.words.map((w,i)=>`<button class="tok ${sel.includes(i)?'sel':''} ${ui.done&&T.ok.includes(w)?'ok':''}" data-a="ttok" data-v="${i}">${w}</button>`).join('')}</div>
       <div style="font-size:15px;color:var(--muted)">Markiert: ${sel.length}</div>`;
   } else if (T.type==='choice') {
     const i = ui.i||0, it = T.items[i];
-    const opts = i%2 ? [[1,it[2]],[0,it[1]]] : [[0,it[1]],[1,it[2]]];
-    body = `<div style="font-size:15px;font-weight:600;color:var(--muted)">Satz ${i+1} von ${T.items.length}</div>
-      <div class="sentence" id="sent" style="font-size:28px">${it[0].replace('___', ui.done?`<span style="background:#c9f0b5;border:3px solid var(--ink);border-radius:10px;padding:2px 10px">${it[3]===0?it[1]:it[2]}</span>`:'<span style="display:inline-block;min-width:120px;border-bottom:4px solid var(--ink)">&nbsp;</span>')}</div>
-      ${ui.done?'':`<div style="display:flex;gap:16px;flex-wrap:wrap">${opts.map(([v,w])=>`<button class="btn big" style="font-size:24px;min-width:200px" data-a="tchoice" data-v="${v}">${w}</button>`).join('')}</div>`}`;
+    const opts = T.opts5 ? T.opts5 : it[1];
+    const corr = T.opts5 ? it[1] : it[2];
+    const text = T.opts5 ? `Welches Satzglied ist <b style="background:#ffe2c7;border:2px solid var(--ink);border-radius:8px;padding:0 8px">${it[0]}</b>?` : it[0];
+    const gap = T.gap || '___';
+    const filled = T.gap ? (it[3]) : opts[corr];
+    const show = T.opts5 ? text : text.replace(gap, ui.done?`<span style="background:#c9f0b5;border:3px solid var(--ink);border-radius:10px;padding:2px 10px">${filled}</span>`:(T.gap?'<b>da__</b>':'<span style="display:inline-block;min-width:110px;border-bottom:4px solid var(--ink)">&nbsp;</span>'));
+    const order = T.opts5 || opts.length>2 ? opts.map((o,j)=>[j,o]) : (i%2 ? [[1,opts[1]],[0,opts[0]]] : [[0,opts[0]],[1,opts[1]]]);
+    body = `<div style="font-size:15px;font-weight:600;color:var(--muted)">${T.opts5?'Satzglied':'Satz'} ${i+1} von ${T.items.length}</div>
+      <div class="sentence" id="sent" style="font-size:28px;display:block;line-height:1.6">${show}</div>
+      ${ui.done?'':`<div style="display:flex;gap:12px;flex-wrap:wrap">${order.map(([v,w])=>`<button class="btn big" style="font-size:${T.opts5?18:22}px;min-width:${T.opts5?0:170}px" data-a="tchoice" data-v="${v}">${w}</button>`).join('')}</div>`}`;
   } else if (T.type==='suffix') {
     const i = ui.i||0, it = T.items[i];
     body = `<div style="font-size:15px;font-weight:600;color:var(--muted)">Wort ${i+1} von ${T.items.length}</div>
       <div class="sentence" id="sent" style="font-size:30px;align-items:center"><span class="tok punct" style="font-weight:600">${it[0]}</span><span class="tok punct">→</span><span class="tok punct" style="font-weight:700">${it[1]} ${it[2]}${ui.done?`<span style="background:#c9f0b5;border-radius:6px;padding:0 4px">${it[3]}</span>`:'<span style="display:inline-block;min-width:80px;border-bottom:4px solid var(--ink)">&nbsp;</span>'}</span></div>
       ${ui.done?'':`<div style="display:flex;gap:12px;flex-wrap:wrap">${T.opts.map(o=>`<button class="btn big" style="font-size:22px" data-a="tsuf" data-v="${o}">-${o}</button>`).join('')}</div>`}`;
   } else if (T.type==='fix' || T.type==='capall') {
-    const toks = fixTokens(T); const sel = ui.sel||[];
+    const toks = fixTokens(T);
     body = `<div class="sentence" id="sent" style="font-size:22px;gap:8px;line-height:1.3">${toks.map((t,i)=>`<button class="tok ${sel.includes(i)?'sel':''} ${ui.done&&t.err?'ok':''}" style="padding:6px 10px" data-a="ttok" data-v="${i}">${ui.done&&t.err?t.right:t.show}</button>`).join('')}</div>
       <div style="font-size:15px;color:var(--muted)">Markiert: ${sel.length}</div>`;
+  } else if (T.type==='comma') {
+    const i = ui.i||0; const words = T.items[i].split(' '); const ci = words.indexOf('dass')-1;
+    body = `<div style="font-size:15px;font-weight:600;color:var(--muted)">Satz ${i+1} von ${T.items.length}</div>
+      <div class="sentence" id="sent" style="font-size:28px;gap:0;align-items:center">${words.map((w,j)=>`<span style="padding:6px 2px">${w}${ui.done&&j===ci?'<b style="color:#2e7d32">,</b>':''}</span>${j<words.length-1?`<button class="gapbtn ${ui.flash===j?'bad':''}" data-a="tgap" data-v="${j}" aria-label="Lücke" ${ui.done?'disabled':''}></button>`:''}`).join('')}</div>`;
+  } else if (T.type==='split') {
+    const cuts = ui.cuts||[];
+    const n = cuts.length+1;
+    body = `<div class="sentence" id="sent" style="font-size:28px;gap:0;align-items:center">${T.words.map((w,j)=>`<span style="padding:6px 4px">${w}</span>${j<T.words.length-1?`<button class="gapbtn ${cuts.includes(j)?'cut':''}" data-a="tcut" data-v="${j}" aria-label="Trennen" ${ui.done?'disabled':''}></button>`:''}`).join('')}</div>
+      <div style="font-size:17px;font-weight:600">Satzglieder: ${n}</div>`;
+  } else if (T.type==='order') {
+    const items = T.umstell ? null : T.items[ui.i||0];
+    const tiles = T.umstell ? T.tiles : items;
+    const pool = ui.pool || (ui.pool = shuffleIdx(tiles.length, (ui.i||0)+3));
+    const ans = ui.ans || (ui.ans = []);
+    if (ui.phase==='kb') {
+      const sent = ans.map(j=>tiles[j]).join(' ').replace(' ,',',') + '.';
+      body = `<div class="sentence" style="font-size:26px;display:block;line-height:1.6">${sent.replace('___', `<span style="display:inline-block;min-width:90px;border-bottom:4px solid var(--orange)">${ui.doneKb?`<b style="color:#2e7d32">${T.gapWord}</b>`:'&nbsp;'}</span>`)}</div>
+        <b style="font-size:19px">Welches Wort fehlt? Tippe es ein.</b>${ui.doneKb?'':keyboard()}`;
+    } else {
+      body = `${T.umstell?'':`<div style="font-size:15px;font-weight:600;color:var(--muted)">Satz ${(ui.i||0)+1} von ${T.items.length}</div>`}
+      <div id="sent" style="display:flex;flex-wrap:wrap;gap:10px;min-height:64px;padding:10px;border:3px dashed var(--ink);border-radius:16px;background:#fff">${ans.map(j=>`<span class="tok ${ui.done?'ok':''}" style="font-size:22px">${tiles[j]}</span>`).join('') || '<span style="color:#9aa3ad;font-size:18px;padding:10px">Tippe die Kärtchen unten in der richtigen Reihenfolge an.</span>'}</div>
+      <div style="display:flex;flex-wrap:wrap;gap:10px">${pool.map(j=>`<button class="tok" style="font-size:22px;background:#ffd23f;${ans.includes(j)?'opacity:.3':''}" data-a="otile" data-v="${j}" ${ans.includes(j)||ui.done?'disabled':''}>${tiles[j]}</button>`).join('')}</div>`;
+    }
+  } else if (T.type==='cloze') {
+    const parts = clozeParts(T); const val = ui.val || (ui.val = {});
+    let gi = -1;
+    body = `<div class="paperish" id="sent" style="font-size:21px;line-height:2.1">${parts.map(p=>{ if (typeof p==='string') return p; gi++; const v = val[gi]; const okw = ui.done || (ui.checked && v===p.ans);
+      return `<button class="clz ${okw?'ok':ui.checked&&v!==p.ans?'bad':''}" data-a="tclz" data-v="${gi}" ${ui.done?'disabled':''}>${v||'?'}</button>`; }).join('')}</div>`;
+  } else if (T.type==='kbtask') {
+    body = `<div style="font-size:22px;font-weight:600">${T.prompt}</div>${ui.done?`<div class="tok ok" style="align-self:flex-start;font-size:26px">${T.answer}</div>`:keyboard()}`;
+  } else if (T.type==='slots') {
+    const i = ui.i||0, it = T.items[i], s = ui.slot||0;
+    let si = -1;
+    const txt = it.text.replace(/___/g, () => { si++; if (si < s || ui.done) return `<span style="background:#c9f0b5;border:3px solid var(--ink);border-radius:10px;padding:0 8px">${it.slots[si][0][it.slots[si][1]]}</span>`; if (si===s) return '<span style="display:inline-block;min-width:90px;border-bottom:4px solid var(--orange)">&nbsp;</span>'; return '<span style="display:inline-block;min-width:90px;border-bottom:4px solid var(--ink)">&nbsp;</span>'; });
+    body = `<div style="display:flex;gap:10px;align-items:center"><span class="tag" style="font-size:15px;background:#ffe2c7">${it.name}</span><span style="font-size:15px;color:var(--muted)">${i+1} von ${T.items.length}</span></div>
+      <div class="sentence" id="sent" style="font-size:26px;display:block;line-height:1.7">${txt}</div>
+      ${ui.done?'':`<div style="display:flex;gap:12px;flex-wrap:wrap">${it.slots[s][0].map((o,j)=>`<button class="btn big" style="font-size:22px;min-width:140px" data-a="tslot" data-v="${j}">${o}</button>`).join('')}</div>`}`;
   }
-  const multi = (T.type==='tapset'||T.type==='fix'||T.type==='capall');
-  const btn = ui.done ? `<button class="btn o big" data-a="tnext">${(T.type==='choice'||T.type==='suffix') && (ui.i||0) < T.items.length-1 ? 'Nächstes' : 'Fertig'}</button>`
-            : (multi ? `<button class="btn o big" data-a="tcheck" ${(ui.sel||[]).length?'':'disabled'}>Prüfen</button>` : '');
-  return `<div class="task">${letterSlots()}
-    <div class="qhead"><span class="tag">Aufgabe ${n} von 5</span></div>
+  const multi = ['tapset','fix','capall','split','cloze'].includes(T.type);
+  const isItems = ['choice','suffix','comma','slots'].includes(T.type) || (T.type==='order' && !T.umstell);
+  const lastItem = !isItems || (ui.i||0) >= (T.items.length-1);
+  let btn = '';
+  if (T.type==='order' && !ui.done && ui.phase!=='kb') btn = `<button class="btn big" data-a="oclear">Löschen</button> <button class="btn o big" data-a="ocheck" ${(ui.ans||[]).length===(T.umstell?T.tiles:T.items[ui.i||0]).length?'':'disabled'}>Prüfen</button>`;
+  else if (ui.done || ui.doneKb) btn = `<button class="btn o big" data-a="tnext">${lastItem ? 'Fertig' : 'Nächstes'}</button>`;
+  else if (multi) btn = `<button class="btn o big" data-a="tcheck" ${(T.type==='split'||T.type==='cloze'||(ui.sel||[]).length)?'':'disabled'}>Prüfen</button>`;
+  return header + `<div class="task">${ch?letterSlots(ch):''}
+    <div class="qhead"><span class="tag">${ch?`Aufgabe ${CH[ch].tasks.indexOf(k)+1} von ${CH[ch].tasks.length}`:'Satz der Woche'}</span><button class="btn" data-a="tipShow">Tipp</button></div>
     <h1 class="h" style="margin:0;font-size:30px">${T.title}</h1>
-    ${tipBox(T.tip)}
     ${body}
     <div class="fb" id="fb">${ui.fb||''}</div>
-    <div>${btn}</div></div>`;
+    <div style="display:flex;gap:12px">${btn}</div></div>`;
 }
+function shuffleIdx(n, seed){ const a=[...Array(n).keys()]; let s=seed*9301+49297; for(let i=n-1;i>0;i--){ s=(s*9301+49297)%233280; const j=Math.floor(s/233280*(i+1)); [a[i],a[j]]=[a[j],a[i]]; } if (a.every((v,i)=>v===i) && n>1) [a[0],a[1]]=[a[1],a[0]]; return a; }
 function fixTokens(T){
   if (T._toks) return T._toks;
-  if (T.type==='fix') {
-    T._toks = T.text.split(' ').map(w => { const m = w.match(/^\{([^|]+)\|([^}]+)\}(.*)$/); return m ? {show:m[1]+m[3], right:m[2]+m[3], err:true} : {show:w, right:w, err:false}; });
-  } else {
-    T._toks = T.text.split(' ').map(w => { const big = /^[A-ZÄÖÜ]/.test(w); return {show:w.toLowerCase(), right:w, err:big}; });
-  }
+  if (T.type==='fix') T._toks = T.text.split(' ').map(w => { const m = w.match(/^\{([^|]+)\|([^}]+)\}(.*)$/); return m ? {show:m[1]+m[3], right:m[2]+m[3], err:true} : {show:w, right:w, err:false}; });
+  else T._toks = T.text.split(' ').map(w => ({show:w.toLowerCase(), right:w, err:/^[A-ZÄÖÜ]/.test(w)}));
   return T._toks;
 }
+function clozeParts(T){
+  if (T._parts) return T._parts;
+  const out=[]; const re=/\{([^}]+)\}/g; let last=0, m;
+  while ((m=re.exec(T.text))) { out.push(T.text.slice(last,m.index)); out.push({ans:m[1]}); last=re.lastIndex; }
+  out.push(T.text.slice(last)); return (T._parts=out);
+}
 function itemPts(tries){ return tries<=1 ? 2 : tries===2 ? 1 : 0; }
+function shakeSent(){ document.getElementById('sent')?.classList.add('shake'); }
 function taskCheckMulti(){
-  const T = TASKS[ui.k]; const sel = (ui.sel||[]).slice().sort((a,b)=>a-b);
-  let okIdx;
-  if (T.type==='tapset') okIdx = T.words.map((w,i)=>T.ok.includes(w)?i:-1).filter(i=>i>=0);
-  else okIdx = fixTokens(T).map((t,i)=>t.err?i:-1).filter(i=>i>=0);
-  ui.tries = (ui.tries||0)+1;
+  const T = TASKS[ui.k]; ui.tries = (ui.tries||0)+1;
+  if (T.type==='split') {
+    const c = (ui.cuts||[]).slice().sort((a,b)=>a-b).join(','), ok = T.cuts.join(',');
+    if (c===ok) { ui.done=true; ui.pts=itemPts(ui.tries)*3; ui.fb='<span style="color:#2e7d32">Richtig! Der Satz hat 5 Satzglieder.</span>'; sGood(); render(); return; }
+    sBad(); const n=(ui.cuts||[]).length+1; ui.fb = n<5 ? 'Da fehlt noch eine Trennung. Mach die Umstellprobe: Welche Wörter bleiben zusammen?' : n>5 ? 'Zu viele Trennungen – manche Wörter gehören zusammen.' : 'Die Anzahl stimmt, aber eine Trennung sitzt an der falschen Stelle.'; render(); shakeSent(); return;
+  }
+  if (T.type==='cloze') {
+    const parts = clozeParts(T).filter(p=>typeof p!=='string'); ui.checked=true;
+    const wrong = parts.filter((p,i)=>ui.val[i]!==p.ans).length;
+    if (!wrong) { ui.done=true; ui.pts=itemPts(ui.tries)*parts.length; ui.fb='<span style="color:#2e7d32">Alles richtig!</span>'; sGood(); render(); return; }
+    sBad(); ui.fb = `${wrong===1?'Eine Lücke ist':wrong+' Lücken sind'} noch nicht richtig (rot). Tippe sie nochmal an.`; render(); shakeSent(); return;
+  }
+  const sel = (ui.sel||[]);
+  const okIdx = T.type==='tapset' ? T.words.map((w,i)=>T.ok.includes(w)?i:-1).filter(i=>i>=0) : fixTokens(T).map((t,i)=>t.err?i:-1).filter(i=>i>=0);
   const wrong = sel.filter(i=>!okIdx.includes(i)).length, missing = okIdx.filter(i=>!sel.includes(i)).length;
   if (!wrong && !missing) { ui.done=true; ui.pts = itemPts(ui.tries) * Math.min(okIdx.length, 6); ui.fb='<span style="color:#2e7d32">Alles richtig!</span>'; sGood(); render(); return; }
   sBad();
   ui.fb = wrong && missing ? `Fast! ${wrong===1?'Ein markiertes Wort ist':wrong+' markierte Wörter sind'} falsch, und es ${missing===1?'fehlt noch eines':'fehlen noch '+missing}.`
         : wrong ? `Fast! ${wrong===1?'Ein markiertes Wort passt':wrong+' markierte Wörter passen'} nicht. Tippe ${wrong===1?'es':'sie'} nochmal an, um die Markierung zu entfernen.`
-        : `Gut! Es ${missing===1?'fehlt nur noch ein Wort':'fehlen noch '+missing+' Wörter'}.`;
-  render(); document.getElementById('sent')?.classList.add('shake');
+        : `Gut! Es ${missing===1?'fehlt nur noch eins':'fehlen noch '+missing}.`;
+  render(); shakeSent();
 }
 function taskSingle(correct, explain){
   ui.tries = (ui.tries||0)+1;
   if (correct) { ui.done=true; ui.pts=(ui.pts||0)+itemPts(ui.tries); ui.fb=`<span style="color:#2e7d32">${explain}</span>`; sGood(); render(); }
-  else { sBad(); ui.fb='Nicht ganz – versuch es nochmal.'; render(); document.getElementById('sent')?.classList.add('shake'); }
+  else { sBad(); ui.fb='Nicht ganz – versuch es nochmal.'; render(); shakeSent(); }
 }
+function nextItem(){ ui = {k:ui.k, started:true, i:(ui.i||0)+1, pts:ui.pts}; render(); }
 function taskFinish(){
-  const T = TASKS[ui.k]; const coins = 5 + (ui.pts||0); const xp = 25;
-  if (!S.fx.letters.includes(ui.k)) S.fx.letters.push(ui.k);
-  S.fx.step++; reward(coins, xp);
-  modal(`<h2 class="h">Aufgabe geschafft!</h2><div style="display:flex;align-items:center;gap:16px"><span class="h" style="width:64px;height:72px;border:3px solid var(--ink);border-radius:14px;background:#ffd23f;display:flex;align-items:center;justify-content:center;font-size:38px;font-weight:700">${T.letter}</span><p>Du hast einen Buchstaben für das Lösungswort gefunden!</p></div><div class="reward"><div>${COIN} +${coins}</div><div>+${xp} XP</div></div><button class="btn o big" data-a="closeModalR">Weiter</button>`);
-  ui = {};
+  const T = TASKS[ui.k]; const ch = chapterOf(ui.k);
+  const coins = 5 + (ui.pts||0); const xp = ch ? 25 : 15;
+  if (ch) { if (!S.fx.letters.includes(ui.k)) S.fx.letters.push(ui.k); S.fx.step++; } else { S.sw.step++; }
+  reward(coins, xp);
+  if (ch) modal(`<h2 class="h">Aufgabe geschafft!</h2><div style="display:flex;align-items:center;gap:16px"><span class="h" style="width:64px;height:72px;border:3px solid var(--ink);border-radius:14px;background:#ffd23f;display:flex;align-items:center;justify-content:center;font-size:38px;font-weight:700">${T.letter}</span><p>Du hast einen Buchstaben für das Lösungswort gefunden!</p></div><div class="reward"><div>${COIN} +${coins}</div><div>+${xp} XP</div></div><button class="btn o big" data-a="closeModalR">Weiter</button>`);
+  else toast(`+${coins} Münzen · +${xp} XP`);
+  ui = {}; if (!ch) { render(); scrollTopMain(); }
 }
+const scrollTopMain = () => { const m=document.getElementById('main'); if(m) m.scrollTop=0; };
 
-// ---------- word ----------
-function vWord(){
-  const pool = ui.pool || (ui.pool = ['N','T','E','I','T'].map((l,i)=>({l,i})));
+// ---------- solution word ----------
+function vWord(ch){
+  const tasks = CH[ch].tasks, word = CH[ch].word;
+  const pool = ui.pool || (ui.pool = tasks.map((k,i)=>({l:TASKS[k].letter,i})));
   const ans = ui.ans || (ui.ans = []);
+  const n = word.length;
   return `<div class="task">
     <h1 class="h" style="margin:0;font-size:30px">Ordne die Buchstaben zum Lösungswort.</h1>
-    ${tipBox('Tippe die Buchstaben in der richtigen Reihenfolge an. Kleiner Tipp: Damit schreibt man – zum Beispiel mit einem Füller.')}
-    <div style="display:flex;gap:10px;min-height:84px" id="sent">${[0,1,2,3,4].map(j=>`<span class="h" style="width:64px;height:76px;border:3px ${ans[j]!=null?'solid':'dashed'} var(--ink);border-radius:14px;display:flex;align-items:center;justify-content:center;font-size:38px;font-weight:700;background:${ui.done?'#c9f0b5':'#fff'}">${ans[j]!=null?pool[ans[j]].l:''}</span>`).join('')}</div>
-    <div style="display:flex;gap:10px">${pool.map((p,i)=>`<button class="h" data-a="wtile" data-v="${i}" ${ans.includes(i)||ui.done?'disabled':''} style="width:64px;height:76px;border:3px solid var(--ink);border-radius:14px;background:${ans.includes(i)?'#eef0f3':'#ffd23f'};font-size:38px;font-weight:700;cursor:pointer;opacity:${ans.includes(i)?.35:1}">${p.l}</button>`).join('')}</div>
+    ${tipBox('Tippe die Buchstaben in der richtigen Reihenfolge an. Kleiner Tipp: '+CH[ch].hint)}
+    <div style="display:flex;gap:10px;min-height:84px;flex-wrap:wrap" id="sent">${[...Array(n).keys()].map(j=>`<span class="h" style="width:64px;height:76px;border:3px ${ans[j]!=null?'solid':'dashed'} var(--ink);border-radius:14px;display:flex;align-items:center;justify-content:center;font-size:38px;font-weight:700;background:${ui.done?'#c9f0b5':'#fff'}">${ans[j]!=null?pool[ans[j]].l:''}</span>`).join('')}</div>
+    <div style="display:flex;gap:10px;flex-wrap:wrap">${pool.map((p,i)=>`<button class="h" data-a="wtile" data-v="${i}" ${ans.includes(i)||ui.done?'disabled':''} style="width:64px;height:76px;border:3px solid var(--ink);border-radius:14px;background:${ans.includes(i)?'#eef0f3':'#ffd23f'};font-size:38px;font-weight:700;cursor:pointer;opacity:${ans.includes(i)?.35:1}">${p.l}</button>`).join('')}</div>
     <div class="fb" id="fb">${ui.fb||''}</div>
-    <div style="display:flex;gap:12px">${ui.done?`<button class="btn o big" data-a="fxNext">Weiter</button>`:`<button class="btn big" data-a="wclear">Löschen</button><button class="btn o big" data-a="wcheck" ${ans.length===5?'':'disabled'}>Prüfen</button>`}</div></div>`;
+    <div style="display:flex;gap:12px">${ui.done?`<button class="btn o big" data-a="fxNext">Weiter</button>`:`<button class="btn big" data-a="wclear">Löschen</button><button class="btn o big" data-a="wcheck" ${ans.length===n?'':'disabled'}>Prüfen</button>`}</div></div>`;
 }
 
-// ---------- sidequest ----------
+// ---------- sidequest Brandt: nouns with strokes, then Suchsel ----------
+function makeGrid(words, cols, rows, seed){
+  for (let attempt=0; attempt<200; attempt++){
+    let s = seed + attempt*7919; const rnd = () => (s = (s*16807) % 2147483647) / 2147483647;
+    const g = Array.from({length:rows},()=>Array(cols).fill(''));
+    const place = {}; let ok = true;
+    for (const w of words){
+      let done=false;
+      for (let t=0;t<300 && !done;t++){
+        const vert = rnd()<0.45; const r = Math.floor(rnd()*(vert?rows-w.length+1:rows)); const c = Math.floor(rnd()*(vert?cols:cols-w.length+1));
+        if (r<0||c<0) continue;
+        let fits=true; for(let i=0;i<w.length;i++){ const rr=vert?r+i:r, cc=vert?c:c+i; if(g[rr][cc] && g[rr][cc]!==w[i]){fits=false;break;} }
+        if(!fits) continue;
+        const cells=[]; for(let i=0;i<w.length;i++){ const rr=vert?r+i:r, cc=vert?c:c+i; g[rr][cc]=w[i]; cells.push(rr*cols+cc); }
+        place[w]=cells; done=true;
+      }
+      if(!done){ok=false;break;}
+    }
+    if(!ok) continue;
+    const AL='ABDEFGHIKLMNOPRSTUW';
+    for(let r=0;r<rows;r++) for(let c=0;c<cols;c++) if(!g[r][c]) g[r][c]=AL[Math.floor(rnd()*AL.length)];
+    return {g, place, cols, rows};
+  }
+}
+let GRID = null;
 function vSide(){
   const sd = SIDE_BRANDT, s = SUS[0];
-  if (ui.sideDone || S.fx.side.brandt) {
+  if (S.fx.side.brandt) {
     return `<div class="task" style="max-width:780px">
-      <div class="sentence" style="gap:6px">${'FUSSBALL'.split('').map(c=>`<span class="h" style="width:52px;height:60px;border:3px solid var(--ink);border-radius:12px;background:#ffd23f;display:flex;align-items:center;justify-content:center;font-size:30px;font-weight:700">${c}</span>`).join('')}</div>
       <div class="panel" style="display:flex;gap:16px;align-items:flex-start;flex-wrap:wrap"><div style="width:120px;border-radius:12px;overflow:hidden;border:2px solid var(--ink)">${s.svg}</div><div style="flex:1;min-width:240px;display:flex;flex-direction:column;gap:8px"><span class="tag" style="align-self:flex-start;background:#ffe2c7">ZEUGENAUSSAGE</span><p style="margin:0;font-size:19px;line-height:1.5;font-style:italic">„${WITNESS.brandt}“</p><span style="font-size:14px;color:var(--muted)">Die Aussage steht jetzt auf deiner Pinnwand.</span></div></div>
       <div><button class="btn o big" data-a="fxNext">Weiter</button></div></div>`;
   }
-  const toks = sd.text.split(' '); const sel = ui.sel||[];
-  return `<div class="task" style="max-width:860px">
+  const found = ui.found || (ui.found = []);
+  if (ui.part===2) {
+    GRID = GRID || makeGrid(sd.grid, 10, 8, 4242);
+    const gs = ui.gsel||[], gf = ui.gfound||[];
+    const foundCells = new Set(gf.flatMap(w=>GRID.place[w]));
+    return `<div class="task" style="max-width:900px">
+      <div class="panel" style="display:flex;gap:16px;align-items:center;flex-wrap:wrap"><div style="width:84px;border-radius:12px;overflow:hidden;border:2px solid var(--ink)">${s.svg}</div><p style="flex:1;min-width:240px;margin:0;font-size:18px;line-height:1.5"><b>Herr Brandt:</b> „Super! Noch eine Sache: In meinem Trainingsplan haben sich <b>6 Fußballwörter</b> versteckt. Findest du sie?“</p></div>
+      ${tipBox('Tippe die Buchstaben eines Wortes <b>einzeln</b> an. Wenn ein Wort komplett markiert ist, wird es grün. Die Wörter stehen waagerecht oder senkrecht.')}
+      <div style="display:flex;gap:22px;flex-wrap:wrap;align-items:flex-start">
+        <div class="grid" style="grid-template-columns:repeat(${GRID.cols},1fr)">${GRID.g.flat().map((L,i)=>`<button class="gcell ${foundCells.has(i)?'ok':gs.includes(i)?'sel':''}" data-a="gcell" data-v="${i}" ${foundCells.has(i)?'disabled':''}>${L}</button>`).join('')}</div>
+        <div style="display:flex;flex-direction:column;gap:8px;min-width:160px">${sd.grid.map(w=>`<span class="tok ${gf.includes(w)?'ok':''}" style="font-size:18px;${gf.includes(w)?'text-decoration:line-through':''}">${w.charAt(0)+w.slice(1).toLowerCase()}</span>`).join('')}<span style="font-size:15px;color:var(--muted)">${gf.length} von ${sd.grid.length} gefunden</span></div>
+      </div>
+      <div class="fb" id="fb">${ui.fb||''}</div></div>`;
+  }
+  const toks = sd.text.split(' ');
+  return `<div class="task" style="max-width:900px">
     <div class="panel" style="display:flex;gap:16px;align-items:center;flex-wrap:wrap"><div style="width:96px;border-radius:12px;overflow:hidden;border:2px solid var(--ink)">${s.svg}</div><p style="flex:1;min-width:240px;margin:0;font-size:18px;line-height:1.5"><b>Herr Brandt:</b> „${sd.intro}“</p></div>
-    <div class="sentence" id="sent" style="font-size:22px;gap:8px;line-height:1.3">${toks.map((t,i)=>`<button class="tok ${sel.includes(i)?'sel':''}" style="padding:6px 10px" data-a="stok" data-v="${i}">${t}</button>`).join('')}</div>
-    <div style="font-size:15px;color:var(--muted)">Markiert: ${sel.length}</div>
-    <div class="fb" id="fb">${ui.fb||''}</div>
-    <div><button class="btn o big" data-a="scheck" ${sel.length?'':'disabled'}>Prüfen</button></div></div>`;
+    ${tipBox(sd.warn)}
+    <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end;margin:4px 0">${sd.word.split('').map((c,j)=>{ const got = found.some(i=>sd.nouns.indexOf(strip(toks[i]))===j); return `<span class="h" style="width:52px;height:60px;border-bottom:5px solid var(--ink);display:flex;align-items:center;justify-content:center;font-size:32px;font-weight:700;${got?'background:#ffd23f;border:3px solid var(--ink);border-radius:12px':''}">${got?c:''}</span>`; }).join('')}</div>
+    <div class="sentence" id="sent" style="font-size:22px;gap:8px;line-height:1.3">${toks.map((t,i)=>`<button class="tok ${found.includes(i)?'ok':''} ${ui.flash===i?'bad':''}" style="padding:6px 10px" data-a="stok" data-v="${i}" ${found.includes(i)?'disabled':''}>${t}</button>`).join('')}</div>
+    <div class="fb" id="fb">${ui.fb||''}</div></div>`;
 }
 
 // ---------- pinnwand ----------
@@ -768,43 +947,150 @@ function vPinn(){
         <button class="btn ${on?'':'o'}" style="margin-top:auto" data-a="susp" data-v="${s.k}">${on?'Verdacht zurücknehmen':'Verdächtigen'}</button></div>`; }).join('')}</div></div>`;
 }
 
-// ---------- fall x events (called from main handler) ----------
+// ---------- Fall X screens ----------
+function vFx(){
+  const st = fxStep();
+  const L1 = CH[1].label, L2 = CH[2].label;
+  if (st==='berger') return fxTop(L1) + storyCard(paper(`
+      <div style="font-weight:700">Lindenschule</div><div style="color:var(--muted);font-size:16px;margin-bottom:16px">Die Schulleiterin · Dr. Hanna Berger</div>
+      <p style="margin:0 0 10px"><b>An das Detektivbüro der Klasse 8</b></p>
+      <p style="margin:0 0 10px">Liebe Detektivinnen und Detektive,</p>
+      <p style="margin:0 0 10px">ich brauche dringend eure Hilfe. Am Freitag hatten wir unseren Weihnachtsbasar. Wir haben <b>1.240 Euro</b> für das Tierheim gesammelt. Das Geld lag in einer roten Spendenkasse im Sekretariat.</p>
+      <p style="margin:0 0 10px">Am Montagmorgen war die Kasse weg. Auf dem Tisch lag nur ein Brief. Er ist von einer Person, die sich <b>„X“</b> nennt.</p>
+      <p style="margin:0 0 14px">Bitte findet die Spendenkasse – und findet heraus, wer X ist.</p>
+      <p style="margin:0">Vielen Dank!<br><i>Dr. Hanna Berger</i></p>`), 'Den Brief von X lesen');
+  if (st==='x') return fxTop(L1) + storyCard(paper(`
+      <p style="margin:0 0 10px"><b>Liebe Detektive,</b></p>
+      <p style="margin:0 0 8px">die Spendenkasse ist sicher. Ich habe sie gut versteckt.</p>
+      <p style="margin:0 0 8px">Wo? Das steht in meinem Tresor.</p>
+      <p style="margin:0 0 8px">In jedem Kapitel bekommt ihr Rätsel von mir. Wer genau arbeitet, findet ein Lösungswort. Die Wörter öffnen am Ende den Tresor.</p>
+      <p style="margin:0 0 8px">Aber Vorsicht: Ein falscher Buchstabe – und die Spur ist kalt.</p>
+      <div style="text-align:right;font-size:64px;font-weight:700;color:#2e7d32;line-height:1">X</div>`, true), 'Wer könnte X sein?');
+  if (st==='sus') return fxTop('Die Verdächtigen') + `<div class="page"><p class="lead">Vier Personen waren am Freitag in der Nähe der Kasse. Eine von ihnen ist X. Ihre Steckbriefe hängen ab jetzt an deiner <b>Pinnwand</b>.</p>
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px">${SUS.map(s=>`<div class="panel" style="padding:12px;display:flex;flex-direction:column;gap:8px"><div style="border-radius:12px;overflow:hidden;border:2px solid var(--ink);aspect-ratio:6/7">${s.svg}</div><b class="h" style="font-size:20px">${s.name}</b><span style="color:var(--muted);font-size:14px">${s.role}</span><ul style="margin:0;padding-left:18px;font-size:15px;line-height:1.4">${s.facts.map(f=>`<li>${f}</li>`).join('')}</ul></div>`).join('')}</div>
+    <div><button class="btn o big" data-a="fxNext">Die Ermittlung beginnt</button></div></div>`;
+  if (TASKS[st]) return vTask(st, fxTop(chapterOf(st)===1?L1:L2));
+  if (st==='word1') return fxTop('Kapitel 1: Das Lösungswort') + vWord(1);
+  if (st==='word2') return fxTop('Kapitel 2: Das Lösungswort') + vWord(2);
+  if (st==='spur1') return fxTop('Kapitel 1: Die erste Spur') + storyCard(`
+    <div class="mcard" style="padding:22px"><span class="lbl">SPUR 1</span><b class="h" style="font-size:34px;letter-spacing:.12em">TINTE</b>
+    <p style="margin:0;font-size:18px;line-height:1.5;color:#e3dcea">Die Spurensicherung hat den Brief von X untersucht: Er ist mit <b style="color:#fff">grüner Tinte</b> geschrieben. Wer von den Verdächtigen könnte dazu passen? Schau auf deiner Pinnwand nach.</p></div>
+    ${tipBox('Die Spur steht jetzt auf deiner Pinnwand. Dort kannst du auch markieren, wen <b>du</b> verdächtigst. Du darfst deine Meinung jederzeit ändern.')}`, 'Weiter');
+  if (st==='end1') return fxTop('Kapitel 1 geschafft!') + storyCard(`
+    <h1 class="h" style="margin:0;font-size:32px">Kapitel 1 geschafft!</h1>
+    <p style="margin:0;font-size:19px;line-height:1.55">Ihr wollt gerade Schluss machen, da steht plötzlich <b>Herr Brandt</b> in der Tür. Er hält einen Zettel in der Hand.</p>
+    <p style="margin:0;font-size:19px;line-height:1.55;font-style:italic">„Könnt ihr mir kurz helfen? Dann erzähle ich euch auch, wo ich am Freitagabend war …“</p>`, 'Herrn Brandt helfen');
+  if (st==='side') return fxTop('Sidequest: Herr Brandt') + vSide();
+  if (st==='k2intro') return fxTop(L2) + storyCard(`
+    <h1 class="h" style="margin:0;font-size:32px">Kapitel 2: Ein Fund unter dem Schreibtisch</h1>
+    <p style="margin:0;font-size:19px;line-height:1.6">Am nächsten Morgen untersucht die Spurensicherung das Sekretariat noch einmal. Unter dem Schreibtisch liegt ein kleines, rundes Stück <b>Glas</b>. Es ist ganz dünn und ein bisschen gebogen.</p>
+    <p style="margin:0;font-size:19px;line-height:1.6">Frau Kaya schüttelt den Kopf: <i>„Das gehört nicht mir!“</i></p>
+    <p style="margin:0;font-size:19px;line-height:1.6">Und auf dem Tisch liegt – natürlich – ein neuer Zettel von X. Diesmal geht es um zwei Wörter, die viele verwechseln: <b>das</b> und <b>dass</b>.</p>`, 'Los geht’s');
+  if (st==='spur2') return fxTop('Kapitel 2: Die zweite Spur') + storyCard(`
+    <div class="mcard" style="padding:22px"><span class="lbl">SPUR 2</span><b class="h" style="font-size:34px;letter-spacing:.12em">BRILLE</b>
+    <p style="margin:0;font-size:18px;line-height:1.5;color:#e3dcea">Das Glas unter dem Schreibtisch ist ein Stück von einem <b style="color:#fff">Brillenglas</b>. Wer von den Verdächtigen trägt eine Brille? Schau dir die Bilder auf deiner Pinnwand genau an!</p></div>`, 'Weiter');
+  if (st==='end2') return fxTop('Kapitel 2 geschafft!') + storyCard(`
+    <h1 class="h" style="margin:0;font-size:32px">Kapitel 2 geschafft!</h1>
+    <p style="margin:0;font-size:19px;line-height:1.6">Am Abend klingelt im Sekretariat das Telefon. Frau Kaya nimmt ab – und wird plötzlich ganz blass. „Was? Wer ist da?“, flüstert sie. Dann legt der Anrufer auf …</p>`, 'Weiter');
+  return fxTop('Ende der Demo') + `<div class="task" style="max-width:760px">
+    <h1 class="h" style="margin:0;font-size:32px">Hier endet die Demo.</h1>
+    <p style="margin:0;font-size:19px;line-height:1.6">Wer hat bei Frau Kaya angerufen? Und wer ist X? Das erfährst du in der fertigen Version von LEG.</p>
+    ${tipBox('Danke fürs Testen! Erzähl deiner Lehrkraft, was dir gefallen hat – und was nicht.')}
+    <div style="display:flex;gap:12px;flex-wrap:wrap"><button class="btn o big" data-a="go" data-v="pinn">Zur Pinnwand</button><button class="btn big" data-a="go" data-v="satz">Zum Satz der Woche</button><button class="btn big" data-a="go" data-v="home">Zum Zuhause</button></div></div>`;
+}
+function vSw(){
+  const st = swStep();
+  if (st==='swintro') return swTop() + `<div class="task" style="max-width:760px">
+    <p style="margin:0;font-size:19px;line-height:1.6">Jede Woche gibt es einen neuen Satz. An diesem einen Satz übst du ganz viel: Satzglieder, Umstellprobe, Verbformen, Wortarten und Zeitformen. Insgesamt sind es <b>7 Teile</b>.</p>
+    ${tipBox('Du musst nicht alles auf einmal schaffen. Dein Fortschritt wird gespeichert.')}
+    <div><button class="btn o big" data-a="swNext">Los geht’s</button></div></div>`;
+  if (TASKS[st]) return vTask(st, swTop());
+  return swTop() + `<div class="task" style="max-width:760px"><h1 class="h" style="margin:0;font-size:32px">Satz der Woche geschafft!</h1><p style="margin:0;font-size:19px">Stark! Nächste Woche gibt es einen neuen Satz.</p><div><button class="btn o big" data-a="go" data-v="home">Zum Zuhause</button></div></div>`;
+}
+
+// ---------- events ----------
+function kbSubmit(){
+  const T = TASKS[ui.k]; const want = T.type==='kbtask' ? T.answer : T.gapWord; const got = (ui.kb||'').trim();
+  ui.tries = (ui.tries||0)+1;
+  if (got===want) { if (T.type==='kbtask') ui.done=true; else ui.doneKb=true; ui.pts=(ui.pts||0)+itemPts(ui.tries)*2; ui.fb=`<span style="color:#2e7d32">Richtig: ${want}!</span>`; sGood(); render(); return; }
+  sBad(); ui.kbBad=true;
+  if (got.toLowerCase()===want.toLowerCase()) ui.fb = T.type==='kbtask' ? `Fast! ${T.caseHint}` : 'Fast! Achte auf die Groß- und Kleinschreibung: Nomen schreibt man groß.';
+  else ui.fb = 'Das stimmt noch nicht. Versuch es nochmal.';
+  render(); setTimeout(()=>{ ui.kbBad=false; }, 400);
+}
 function fxEvent(a, v, b){
   if (a==='fxNext') {
     const st = fxStep();
-    if (st==='spur' && S.fx.chapter<1) { S.fx.chapter=1; reward(20, 30); }
-    S.fx.step++; save(); ui={}; render(); document.getElementById('main').scrollTop=0; return true;
+    if (st==='spur1' && S.fx.chapter<1) { S.fx.chapter=1; reward(20, 30); }
+    if (st==='spur2' && S.fx.chapter<2) { S.fx.chapter=2; reward(20, 30); if (S.house<2) { S.house=2; save(); setTimeout(()=>modal(`<h2 class="h">Neue Hausstufe!</h2><div style="display:flex;justify-content:center">${HUT.replace('class="house-svg"','class="house-svg" style="width:320px;margin:0"')}</div><p>Aus deinem Zelt ist eine <b>Holzhütte</b> geworden. Weiter so!</p><button class="btn o big" data-a="closeModal">Super!</button>`),500); } }
+    S.fx.step++; save(); ui={}; render(); scrollTopMain(); return true;
   }
+  if (a==='swNext') { S.sw.step++; save(); ui={}; render(); return true; }
+  if (a==='taskGo') { ui.started=true; render(); scrollTopMain(); return true; }
+  if (a==='tipShow') { const T=TASKS[ui.k]; modal(`<h2 class="h">Tipp</h2><div style="font-size:18px;line-height:1.55">${T.tip}</div><button class="btn o big" data-a="closeModal">Alles klar</button>`); return true; }
   if (a==='ttok') { if (ui.done) return true; const i=+v; ui.sel=ui.sel||[]; ui.sel = ui.sel.includes(i)? ui.sel.filter(x=>x!==i) : ui.sel.concat(i); ui.fb=''; render(); return true; }
   if (a==='tcheck') { taskCheckMulti(); return true; }
-  if (a==='tchoice') { const T=TASKS[ui.k], it=T.items[ui.i||0]; const ok = (+v)===it[3]; const w = it[3]===0?it[1]:it[2]; taskSingle(ok, it[3]===0?`„${w}“ ist ein Nomen – also groß.`:`„${w}“ ist kein Nomen – also klein.`); return true; }
+  if (a==='tchoice') { const T=TASKS[ui.k], it=T.items[ui.i||0]; const corr = T.opts5 ? it[1] : it[2]; taskSingle((+v)===corr, T.opts5 ? `„${it[0]}“ ist ${['das Subjekt','das Prädikat','das Akkusativobjekt','die adverbiale Bestimmung der Zeit','die adverbiale Bestimmung des Ortes'][corr]}.` : T.explain(it)); return true; }
   if (a==='tsuf') { const T=TASKS[ui.k], it=T.items[ui.i||0]; taskSingle(v===it[3], `${it[1]} ${it[2]}${it[3]} – ein Nomen, also groß!`); return true; }
+  if (a==='tgap') { const T=TASKS[ui.k]; const words=T.items[ui.i||0].split(' '); const ci=words.indexOf('dass')-1; if ((+v)===ci) { ui.flash=null; taskSingle(true,'Richtig! Vor „dass“ steht ein Komma.'); } else { ui.flash=+v; taskSingle(false); } return true; }
+  if (a==='tcut') { const j=+v; ui.cuts=ui.cuts||[]; ui.cuts = ui.cuts.includes(j)? ui.cuts.filter(x=>x!==j) : ui.cuts.concat(j); ui.fb=''; render(); return true; }
+  if (a==='tclz') { const T=TASKS[ui.k]; const parts=clozeParts(T).filter(p=>typeof p!=='string'); const i=+v; const cap=/^[A-Z]/.test(parts[i].ans); const opts = cap?['Das','Dass']:['das','dass']; const cur=ui.val[i]; ui.val[i] = cur===opts[0]?opts[1]:opts[0]; ui.checked=false; ui.fb=''; render(); return true; }
+  if (a==='tslot') { const T=TASKS[ui.k], it=T.items[ui.i||0], s=ui.slot||0; ui.tries=(ui.tries||0)+1;
+    if ((+v)===it.slots[s][1]) { sGood(); if (s < it.slots.length-1) { ui.slot=s+1; ui.fb=''; render(); } else { ui.done=true; ui.pts=(ui.pts||0)+itemPts(ui.tries); ui.fb=`<span style="color:#2e7d32">Richtig – das ist das ${it.name}.</span>`; render(); } }
+    else { sBad(); ui.fb='Nicht ganz – versuch es nochmal.'; render(); shakeSent(); } return true; }
   if (a==='tnext') {
     const T=TASKS[ui.k];
-    if ((T.type==='choice'||T.type==='suffix') && (ui.i||0) < T.items.length-1) { ui = {k:ui.k, i:(ui.i||0)+1, pts:ui.pts}; render(); return true; }
+    const isItems = ['choice','suffix','comma','slots'].includes(T.type) || (T.type==='order' && !T.umstell);
+    if (isItems && (ui.i||0) < T.items.length-1) { const keep = {k:ui.k, started:true, i:(ui.i||0)+1, pts:ui.pts}; ui = keep; render(); return true; }
     taskFinish(); return true;
   }
+  if (a==='otile') { ui.ans.push(+v); ui.fb=''; render(); return true; }
+  if (a==='oclear') { ui.ans=[]; ui.fb=''; render(); return true; }
+  if (a==='ocheck') {
+    const T=TASKS[ui.k]; ui.tries=(ui.tries||0)+1;
+    if (T.umstell) {
+      const first = T.tiles[ui.ans[0]], second = T.tiles[ui.ans[1]];
+      if (first==='Jeden ___' && second==='liest') { ui.phase='kb'; ui.kb=''; ui.fb=''; sGood(); render(); }
+      else { sBad(); ui.fb = first!=='Jeden ___' ? 'Der Satz soll mit „Jeden …“ beginnen.' : 'Das Prädikat „liest“ muss an zweiter Stelle stehen.'; ui.ans=[]; render(); shakeSent(); }
+      return true;
+    }
+    const it = T.items[ui.i||0];
+    if (ui.ans.every((j,p)=>it[j]===it[p])) { ui.done=true; ui.pts=(ui.pts||0)+itemPts(ui.tries); ui.fb='<span style="color:#2e7d32">Richtig!</span>'; sGood(); render(); }
+    else { sBad(); ui.fb='Die Reihenfolge stimmt noch nicht. Tippe auf „Löschen“ und versuch es nochmal.'; render(); shakeSent(); }
+    return true;
+  }
+  if (a==='kbKey') { ui.kb=(ui.kb||'')+v; if (ui.shift) ui.shift=false; ui.fb=''; render(); return true; }
+  if (a==='kbBack') { ui.kb=(ui.kb||'').slice(0,-1); render(); return true; }
+  if (a==='kbShift') { ui.shift=!ui.shift; render(); return true; }
+  if (a==='kbOk') { kbSubmit(); return true; }
   if (a==='wtile') { if (ui.done) return true; ui.ans.push(+v); ui.fb=''; render(); return true; }
   if (a==='wclear') { ui.ans=[]; ui.fb=''; render(); return true; }
   if (a==='wcheck') {
+    const ch = fxStep()==='word1' ? 1 : 2; const want = CH[ch].word;
     const w = ui.ans.map(i=>ui.pool[i].l).join('');
-    if (w==='TINTE') { ui.done=true; ui.fb='<span style="color:#2e7d32">Richtig: TINTE!</span>'; sGood();
-      if (!S.fx.spuren.find(x=>x.t==='TINTE')) S.fx.spuren.push({t:'TINTE', d:'Der Brief von X ist mit grüner Tinte geschrieben.'});
+    if (w===want) { ui.done=true; ui.fb=`<span style="color:#2e7d32">Richtig: ${want}!</span>`; sGood();
+      const sp = ch===1 ? {t:'TINTE', d:'Der Brief von X ist mit grüner Tinte geschrieben.'} : {t:'BRILLE', d:'Unter dem Schreibtisch lag ein Stück von einem Brillenglas.'};
+      if (!S.fx.spuren.find(x=>x.t===sp.t)) S.fx.spuren.push(sp);
       reward(10, 20); render(); }
-    else { sBad(); ui.fb='Das ergibt noch kein Wort. Tippe auf „Löschen“ und versuch es nochmal.'; render(); document.getElementById('sent')?.classList.add('shake'); }
+    else { sBad(); ui.fb='Das ergibt noch kein Wort. Tippe auf „Löschen“ und versuch es nochmal.'; render(); shakeSent(); }
     return true;
   }
-  if (a==='stok') { const i=+v; ui.sel=ui.sel||[]; ui.sel = ui.sel.includes(i)? ui.sel.filter(x=>x!==i) : ui.sel.concat(i); ui.fb=''; render(); return true; }
-  if (a==='scheck') {
-    const toks = SIDE_BRANDT.text.split(' '); const okIdx = toks.map((t,i)=>SIDE_BRANDT.nouns.includes(strip(t))?i:-1).filter(i=>i>=0);
-    const sel = ui.sel||[]; ui.tries=(ui.tries||0)+1;
-    const wrong = sel.filter(i=>!okIdx.includes(i)).length, missing = okIdx.filter(i=>!sel.includes(i)).length;
-    if (!wrong && !missing) { ui.sideDone=true; S.fx.side.brandt=true; sGood(); reward(5+itemPts(ui.tries)*8, 40); render(); }
-    else { sBad(); ui.fb = wrong ? `Fast! ${wrong===1?'Ein markiertes Wort ist':wrong+' markierte Wörter sind'} kein Nomen.` : `Gut! Es ${missing===1?'fehlt noch ein Nomen':'fehlen noch '+missing+' Nomen'}.`; render(); document.getElementById('sent')?.classList.add('shake'); }
-    return true;
+  if (a==='stok') {
+    const toks = SIDE_BRANDT.text.split(' '); const i=+v; ui.found=ui.found||[]; ui.tries=(ui.tries||0);
+    if (SIDE_BRANDT.nouns.includes(strip(toks[i]))) { ui.found.push(i); ui.flash=null; ui.fb=''; sGood();
+      if (ui.found.length===SIDE_BRANDT.nouns.length) { ui.fb='<span style="color:#2e7d32">Alle Nomen gefunden: FUSSBALL!</span>'; render(); setTimeout(()=>{ ui.part=2; ui.fb=''; render(); scrollTopMain(); }, 1400); return true; }
+    } else { ui.tries++; ui.flash=i; sBad(); ui.fb=`„${strip(toks[i])}“ ist kein Nomen.`; }
+    render(); return true;
+  }
+  if (a==='gcell') {
+    const i=+v; ui.gsel=ui.gsel||[]; ui.gfound=ui.gfound||[];
+    ui.gsel = ui.gsel.includes(i)? ui.gsel.filter(x=>x!==i) : ui.gsel.concat(i); ui.fb='';
+    for (const w of SIDE_BRANDT.grid) { if (ui.gfound.includes(w)) continue; const cells=GRID.place[w]; if (cells.every(c=>ui.gsel.includes(c))) { ui.gfound.push(w); ui.gsel=ui.gsel.filter(c=>!cells.includes(c)); sGood(); ui.fb=`<span style="color:#2e7d32">Gefunden: ${w.charAt(0)+w.slice(1).toLowerCase()}!</span>`; } }
+    if (ui.gfound.length===SIDE_BRANDT.grid.length) { S.fx.side.brandt=true; reward(5+Math.max(0,10-(ui.tries||0)), 40); }
+    render(); return true;
   }
   if (a==='susp') { S.fx.susp = S.fx.susp===v ? null : v; save(); render(); return true; }
-  if (a==='closeModalR') { closeModal(); render(); document.getElementById('main').scrollTop=0; return true; }
+  if (a==='closeModalR') { closeModal(); render(); scrollTopMain(); return true; }
   return false;
 }
 
@@ -813,7 +1099,7 @@ function fxEvent(a, v, b){
 function render(){
   let body = '';
   if (screen==='home') body=vHome(); else if (screen==='shop') body=vShop(); else if (screen==='avatar') body=vAvatar();
-  else if (screen==='missions') body=vMissions(); else if (screen==='fallx') body=vFx(); else if (screen==='pinn') body=vPinn(); else if (screen==='satz') body=vSatz();
+  else if (screen==='missions') body=vMissions(); else if (screen==='fallx') body=vFx(); else if (screen==='pinn') body=vPinn(); else if (screen==='satz') body=vSw();
   else if (screen==='training') body=vTraining(); else if (screen==='city') body=vCity(); else if (screen==='warm') body=vWarm();
   const showNav = !(screen==='warm' || (screen==='avatar' && S.tut===2));
   document.getElementById('app').innerHTML = header() + `<main id="main">${body}</main>` + (showNav?nav():'');
