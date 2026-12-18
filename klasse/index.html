@@ -849,7 +849,7 @@ function vTask(k, header){
         <b style="font-size:19px">Welches Wort fehlt? Tippe es ein.</b>${ui.doneKb?'':keyboard()}`;
     } else {
       body = `${T.umstell?'':`<div style="font-size:15px;font-weight:600;color:var(--muted)">${T.unit||'Satz'} ${(ui.i||0)+1} von ${T.items.length}</div>`}
-      <div id="sent" style="display:flex;flex-wrap:wrap;gap:10px;min-height:64px;padding:10px;border:1px dashed var(--line);border-radius:16px;background:var(--card)">${ans.map(j=>`<span class="tok ${ui.done?'ok':''}" style="font-size:22px">${tiles[j]}</span>`).join('') || '<span style="color:#9aa3ad;font-size:18px;padding:10px">Tippe die Kärtchen unten in der richtigen Reihenfolge an.</span>'}</div>
+      <div id="sent" style="display:flex;flex-wrap:wrap;gap:10px;min-height:64px;padding:10px;border:1px dashed var(--line);border-radius:16px;background:var(--card)">${ans.map((j,p)=>ui.done?`<span class="tok ok" style="font-size:22px">${tiles[j]}</span>`:`<button class="tok" style="font-size:22px" data-a="ounset" data-v="${p}" aria-label="${tiles[j]} zurücknehmen">${tiles[j]}</button>`).join('') || '<span style="color:#9aa3ad;font-size:18px;padding:10px">Tippe die Kärtchen unten in der richtigen Reihenfolge an. Falsch getippt? Tippe das Kärtchen hier oben an, dann wandert es zurück.</span>'}</div>
       <div style="display:flex;flex-wrap:wrap;gap:10px">${pool.map(j=>`<button class="tok" style="font-size:22px;background:#ffc83d;color:#14161b;${ans.includes(j)?'opacity:.3':''}" data-a="otile" data-v="${j}" ${ans.includes(j)||ui.done?'disabled':''}>${tiles[j]}</button>`).join('')}</div>`;
     }
   } else if (T.type==='cloze') {
@@ -898,7 +898,7 @@ function vTask(k, header){
   const isItems = ['choice','suffix','comma','slots','gaps','kblist'].includes(T.type) || (T.type==='order' && !T.umstell);
   const lastItem = !isItems || (ui.i||0) >= (T.items.length-1);
   let btn = '';
-  if (T.type==='order' && !ui.done && ui.phase!=='kb') btn = `<button class="btn big" data-a="oclear">Löschen</button> <button class="btn o big" data-a="ocheck" ${(ui.ans||[]).length===(T.umstell?T.tiles:T.items[ui.i||0]).length?'':'disabled'}>Prüfen</button>`;
+  if (T.type==='order' && !ui.done && ui.phase!=='kb') btn = `<button class="btn big" data-a="oundo" ${(ui.ans||[]).length?'':'disabled'}>↩ Rückgängig</button> <button class="btn big" data-a="oclear" ${(ui.ans||[]).length>1?'':'disabled'}>Alles löschen</button> <button class="btn o big" data-a="ocheck" ${(ui.ans||[]).length===(T.umstell?T.tiles:T.items[ui.i||0]).length?'':'disabled'}>Prüfen</button>`;
   else if (ui.done || ui.doneKb) btn = `<button class="btn o big" data-a="tnext">${lastItem ? 'Fertig' : 'Nächstes'}</button>`;
   else if (multi) btn = `<button class="btn o big" data-a="tcheck" ${(T.type==='split'||T.type==='cloze'||(ui.sel||[]).length)?'':'disabled'}>Prüfen</button>`;
   else if (T.type==='gaps') btn = `<button class="btn o big" data-a="tgcheck" ${(ui.gsel||[]).length?'':'disabled'}>Prüfen</button>`;
@@ -975,11 +975,11 @@ function vWord(ch){
   const n = word.length;
   return `<div class="task">
     <h1 class="h" style="margin:0;font-size:30px">Ordne die Buchstaben zum Lösungswort.</h1>
-    ${tipBox('Tippe die Buchstaben in der richtigen Reihenfolge an. Kleiner Tipp: '+CH[ch].hint)}
-    <div style="display:flex;gap:10px;min-height:84px;flex-wrap:wrap" id="sent">${[...Array(n).keys()].map(j=>`<span class="h" style="width:64px;height:76px;border:3px ${ans[j]!=null?'solid':'dashed'} var(--ink);border-radius:14px;display:flex;align-items:center;justify-content:center;font-size:38px;font-weight:700;background:${ui.done?'#1f3d22':'var(--card2)'}">${ans[j]!=null?pool[ans[j]].l:''}</span>`).join('')}</div>
+    ${tipBox('Tippe die Buchstaben in der richtigen Reihenfolge an. Falsch getippt? Tippe den Buchstaben oben an, dann wandert er zurück. Kleiner Tipp: '+CH[ch].hint)}
+    <div style="display:flex;gap:10px;min-height:84px;flex-wrap:wrap" id="sent">${[...Array(n).keys()].map(j=>`<${ans[j]!=null&&!ui.done?'button data-a="wunset" data-v="'+j+'"':'span'} class="h" style="width:64px;height:76px;border:2px ${ans[j]!=null?'solid':'dashed'} var(--ink);border-radius:14px;display:flex;align-items:center;justify-content:center;font-size:38px;font-weight:700;color:var(--text);padding:0;background:${ui.done?'#1f3d22':'var(--card2)'}">${ans[j]!=null?pool[ans[j]].l:''}</${ans[j]!=null&&!ui.done?'button':'span'}>`).join('')}</div>
     <div style="display:flex;gap:10px;flex-wrap:wrap">${pool.map((p,i)=>`<button class="h" data-a="wtile" data-v="${i}" ${ans.includes(i)||ui.done?'disabled':''} style="width:64px;height:76px;border:1px solid var(--line);border-radius:14px;background:${ans.includes(i)?'var(--card2)':'#ffc83d;color:#14161b'};font-size:38px;font-weight:700;cursor:pointer;opacity:${ans.includes(i)?.35:1}">${p.l}</button>`).join('')}</div>
     <div class="fb" id="fb">${ui.fb||''}</div>
-    <div style="display:flex;gap:12px">${ui.done?`<button class="btn o big" data-a="${CH[ch].m==='zt'?'ztNext':'fxNext'}">Weiter</button>`:`<button class="btn big" data-a="wclear">Löschen</button><button class="btn o big" data-a="wcheck" ${ans.length===n?'':'disabled'}>Prüfen</button>`}</div></div>`;
+    <div style="display:flex;gap:12px">${ui.done?`<button class="btn o big" data-a="${CH[ch].m==='zt'?'ztNext':'fxNext'}">Weiter</button>`:`<button class="btn big" data-a="wundo" ${ans.length?'':'disabled'}>↩ Rückgängig</button><button class="btn big" data-a="wclear" ${ans.length>1?'':'disabled'}>Alles löschen</button><button class="btn o big" data-a="wcheck" ${ans.length===n?'':'disabled'}>Prüfen</button>`}</div></div>`;
 }
 
 // ---------- sidequest Brandt: nouns with strokes, then Suchsel ----------
@@ -1171,6 +1171,8 @@ function fxEvent(a, v, b){
   }
   if (a==='otile') { ui.ans.push(+v); ui.fb=''; render(); return true; }
   if (a==='oclear') { ui.ans=[]; ui.fb=''; render(); return true; }
+  if (a==='oundo') { (ui.ans||[]).pop(); ui.fb=''; render(); return true; }
+  if (a==='ounset') { if (ui.done) return true; ui.ans.splice(+v,1); ui.fb=''; render(); return true; }
   if (a==='ocheck') {
     const T=TASKS[ui.k]; ui.tries=(ui.tries||0)+1;
     if (T.umstell) {
@@ -1181,7 +1183,7 @@ function fxEvent(a, v, b){
     }
     const it = T.items[ui.i||0];
     if (ui.ans.every((j,p)=>it[j]===it[p])) { ui.done=true; ui.pts=(ui.pts||0)+itemPts(ui.tries); ui.fb='<span style="color:#9cf06a">Richtig!</span>'; sGood(); render(); }
-    else { sBad(); ui.fb='Die Reihenfolge stimmt noch nicht. Tippe auf „Löschen“ und versuch es nochmal.'; render(); shakeSent(); }
+    else { sBad(); ui.fb='Die Reihenfolge stimmt noch nicht. Tippe oben die Kärtchen an, die falsch sind – sie wandern zurück.'; render(); shakeSent(); }
     return true;
   }
   if (a==='kbKey') { ui.kb=(ui.kb||'')+v; if (ui.shift) ui.shift=false; ui.fb=''; render(); return true; }
@@ -1190,6 +1192,8 @@ function fxEvent(a, v, b){
   if (a==='kbOk') { kbSubmit(); return true; }
   if (a==='wtile') { if (ui.done) return true; ui.ans.push(+v); ui.fb=''; render(); return true; }
   if (a==='wclear') { ui.ans=[]; ui.fb=''; render(); return true; }
+  if (a==='wundo') { if (ui.done) return true; (ui.ans||[]).pop(); ui.fb=''; render(); return true; }
+  if (a==='wunset') { if (ui.done) return true; ui.ans.splice(+v,1); ui.fb=''; render(); return true; }
   if (a==='wcheck') {
     const ch = ui.wch || (fxStep()==='word1' ? 1 : 2); const want = CH[ch].word;
     const w = ui.ans.map(i=>ui.pool[i].l).join('');
@@ -1197,7 +1201,7 @@ function fxEvent(a, v, b){
       const sp = ch===1 ? {t:'TINTE', d:'Der Brief von X ist mit grüner Tinte geschrieben.'} : ch===2 ? {t:'BRILLE', d:'Unter dem Schreibtisch lag ein Stück von einem Brillenglas.'} : null;
       if (sp && !S.fx.spuren.find(x=>x.t===sp.t)) S.fx.spuren.push(sp);
       reward(10, 20); render(); }
-    else { sBad(); ui.fb='Das ergibt noch kein Wort. Tippe auf „Löschen“ und versuch es nochmal.'; render(); shakeSent(); }
+    else { sBad(); ui.fb='Das ergibt noch kein Wort. Tippe oben einen Buchstaben an, dann wandert er zurück.'; render(); shakeSent(); }
     return true;
   }
   if (a==='stok') {

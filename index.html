@@ -54,6 +54,7 @@ nav.menu button.on svg{stroke:var(--lime)}
 .btn.o svg{stroke:var(--dark)}
 .btn.big{height:56px;font-size:18px;padding:0 26px}
 .btn:active{transform:translateY(2px)}
+.btn.optlong{height:auto;min-height:56px;padding:12px 18px;justify-content:flex-start;text-align:left;white-space:normal;line-height:1.35}
 .btn[disabled]{opacity:.4}
 .housecard .btn{position:absolute;bottom:18px;right:18px}
 aside.today{width:400px;display:flex;flex-direction:column;gap:12px}
@@ -391,7 +392,8 @@ const P_BRANDT = `<svg style="width:100%;height:100%;display:block" xmlns="http:
   <text x="300" y="625" text-anchor="middle" font-family="Courier New" font-weight="bold" font-size="30" fill="#f2f2f2">FRAU LAMPRECHT</text>
   <text x="300" y="657" text-anchor="middle" font-family="Courier New" font-size="22" fill="#f2d28b">BIBLIOTHEKARIN</text></svg>`;
 const {avatar} = window.LEGAvatar;
-const KEY = 'leg-demo-v1';
+const KLASSE = false;
+const KEY = KLASSE ? 'leg-klasse-v1' : 'leg-demo-v1';
 const HUT_XP = 600; // Demo: Holzhütte kommt fest am Ende von Kapitel 2
 
 // ---------- icons ----------
@@ -493,7 +495,7 @@ function header(){
   const next = S.house>=2 ? 'Nächstes Level: Steinhaus' : 'Nächstes Level: Holzhütte';
   return `<header class="top">
     <button class="avbtn" data-a="settings" aria-label="Mein Avatar und Einstellungen">${headSvg(avatarObj())}</button>
-    <div class="who"><b class="h">Player #1</b><span>Zeltstadt 8c · Demo</span></div>
+    <div class="who"><b class="h">Player #1</b><span>Zeltstadt 8c${KLASSE?'':' · Demo'}</span></div>
     <div class="prog"><span>${next}</span><div class="bar"><div style="width:${S.house>=2?8:pct}%"></div></div></div>
     <div class="pills"><div class="pill" id="pFlame">${FLAME}<span class="h">${S.flame.n} ${S.flame.n===1?'Tag':'Tage'}</span></div><div class="pill" id="pCoins">${COIN}<span class="h">${S.coins}</span></div></div>
   </header>`;
@@ -506,12 +508,25 @@ function coachLine(){
   const swSt=(S.sw&&S.sw.step)||0, swDone=swSt>=SW_STEPS.length-1, fxEnd=fxStep()==='demoend';
   const cheap=ITEMS.filter(i=>!S.owned.includes(i.id)&&i.price<=S.coins).length;
   if (!S.warm) return 'Aufwärmen ist Pflicht.';
+  if (KLASSE) { const zd = ztStep()==='zdone';
+    if (S.zt.step===0) return 'Aufwärmen erledigt. Die Schülerzeitung wartet auf euch.';
+    if (zd && swDone) return 'Alles erledigt. Saubere Arbeit heute.';
+    if (zd) return 'Artikel fertig! Jetzt noch der Satz der Woche?';
+    if (cheap>=3 && S.coins>=60) return `${S.coins} Münzen auf dem Konto. Der Shop wartet.`;
+    return `Die Redaktion braucht dich. Bleib dran – Kapitel ${Math.min(3,S.zt.chapter+1)}.`; }
   if (S.fx.step===0) return 'Aufwärmen erledigt. Jetzt ab zu Fall X.';
   if (fxEnd && swDone) return 'Alles erledigt. Saubere Arbeit diese Woche.';
   if (fxEnd) return 'Fall X ist für heute durch. Fehlt noch der Satz der Woche.';
   if (cheap>=3 && S.coins>=60) return `${S.coins} Münzen auf dem Konto. Der Shop wartet.`;
   if (swSt===0 && S.fx.chapter>=1) return 'Vergiss den Satz der Woche nicht. Kurz rein, kurz raus.';
   return `Fall X läuft. Bleib dran – Kapitel ${Math.max(1,S.fx.chapter)}.`;
+}
+function ztHomeCard(){
+  const zd = ztStep()==='zdone', pct = Math.round(S.zt.chapter/3*100);
+  return `<div class="mcard" id="fxcard">
+    <div style="display:flex;align-items:center;gap:14px"><div class="ico" style="background:#3a2216">${ico('lines',28,'#ff6a1a')}</div><div style="display:flex;flex-direction:column;gap:3px"><span class="lbl">MISSION · ${S.zt.step===0?'NEU':zd?'GESCHAFFT':'LÄUFT'}</span><b style="font-size:18px">Die Schülerzeitung</b></div></div>
+    <div style="display:flex;align-items:center;gap:12px"><div class="mbar" style="flex:1"><div style="width:${pct}%"></div></div><span style="font-size:14px;color:#d9cfc8">Kapitel ${S.zt.chapter} von 3</span></div>
+    <button class="btn o" data-a="go" data-v="zeitung">${S.zt.step===0?'Mission starten':zd?'Ansehen':'Weiterspielen'}</button></div>`;
 }
 function vHome(){
   const fxPct = Math.round(S.fx.chapter/8*100);
@@ -525,11 +540,11 @@ function vHome(){
     <aside class="today">
       <h2 class="h">Heute</h2>
       <div class="tcard" ${swDone?'style="opacity:.75"':''}><div class="ico" style="background:#16283a">${ico(swDone?'check':'lines',28,swDone?'#c6ff3d':'#38bdf8')}</div><div class="txt"><b>Satz der Woche</b><span>${swDone?'Erledigt · nächste Woche kommt ein neuer Satz':swSt>0?`Teil ${Math.min(7,swPart())} von 7`:'Neuer Satz wartet auf dich'}</span></div><button class="btn" data-a="go" data-v="satz">${swDone?'Ansehen':swSt>0?'Weiter':'Los'}</button></div>
-      <div class="mcard" id="fxcard">
+      ${KLASSE ? ztHomeCard() : `<div class="mcard" id="fxcard">
         <div style="display:flex;align-items:center;gap:14px"><div class="ico" style="background:#3a2216">${ico('search',28,'#ff6a1a')}</div><div style="display:flex;flex-direction:column;gap:3px"><span class="lbl">MISSION · ${S.fx.step===0?'NEU':fxEnd?'DEMO-ENDE':'LÄUFT'}</span><b style="font-size:18px">Fall X – Die verschwundene Spendenkasse</b></div></div>
         <div style="display:flex;align-items:center;gap:12px"><div class="mbar" style="flex:1"><div style="width:${fxPct}%"></div></div><span style="font-size:14px;color:#d9cfc8">Kapitel ${S.fx.chapter} von 8</span></div>
         <button class="btn o" data-a="go" data-v="${fxEnd?'pinn':'fallx'}">${S.fx.step===0?'Fall X starten':fxEnd?'Zur Pinnwand':'Weiterspielen'}</button>
-      </div>
+      </div>`}
       <div class="coachtip"><div class="coachface">${coachSvg()}</div><div style="display:flex;flex-direction:column;gap:3px"><small>COACH HANSEN</small><span style="font-size:15px">„${coachLine()}“</span></div></div>
     </aside>
   </div>`;
@@ -572,6 +587,10 @@ function placeholder(title, lead, inner=''){
   return `<div class="page"><h1 class="h">${title}</h1><p class="lead">${lead}</p>${inner}</div>`;
 }
 function vMissions(){
+  if (KLASSE) { const zd = ztStep()==='zdone';
+    const card = (t,d,st,v,btn,lock) => `<div class="panel ${lock?'locked':''}" style="display:flex;flex-direction:column;gap:10px"><span class="tag">${st}</span><b class="h" style="font-size:22px">${t}</b><span style="color:var(--muted)">${d}</span>${v?`<button class="btn o" data-a="go" data-v="${v}">${btn}</button>`:''}</div>`;
+    return placeholder('Missionen','Fall X habt ihr schon gelöst. Jetzt geht die Geschichte weiter.',
+      `<div class="grid3">${card('Die Schülerzeitung','Mila braucht eure Hilfe für den großen Artikel · Großschreibung, Wortarten, das/dass, wörtliche Rede, Merkwörter', zd?'Geschafft':S.zt.step?'Läuft':'Neu','zeitung', zd?'Ansehen':'Öffnen')}${card('Fall X – Die verschwundene Spendenkasse','Im Unterricht gelöst','Gelöst ✓','fallx','Auflösung ansehen')}${card('Kommasetzung mit Komma','Kommt bald','Gesperrt',null,'',true)}</div>${badgeRow()}`); }
   const m = (t,d,st,act) => `<div class="panel ${act?'':'locked'}" style="display:flex;flex-direction:column;gap:10px"><span class="tag">${st}</span><b class="h" style="font-size:22px">${t}</b><span style="color:var(--muted)">${d}</span>${act?`<button class="btn o" data-a="go" data-v="fallx">Öffnen</button>`:''}</div>`;
   return placeholder('Missionen','Wähle eine Mission. Du kannst höchstens zwei gleichzeitig spielen.',
     `<div class="grid3">${m('Fall X – Die verschwundene Spendenkasse','Kriminalfall · Großschreibung, das/dass, Dehnung, Schärfung, Zeitformen','Läuft',true)}${m('Kommasetzung mit Komma','Wird nach Fall X freigeschaltet','Gesperrt',false)}${m('Die Schülerzeitung berichtet','Wird nach Fall X freigeschaltet','Gesperrt',false)}</div>`);
@@ -619,7 +638,7 @@ function tutorialLayer(){
   if (t===3) return bubble('Das ist <b>deine Base</b>: ein Zelt. Wenn du übst, wird daraus eine Holzhütte, ein Steinhaus … und irgendwann eine Villa mit Pool.','Weiter');
   if (t===4) return bubble('Bevor es losgeht: <b>Aufwärmen ist Pflicht!</b> Zwei kurze Aufgaben – keine Sorge, Fehler kosten hier nichts.','Aufwärmen');
   if (t===6 && screen==='shop') return bubble(S.owned.length? 'Sieht gut aus! Gekaufte Sachen findest du unter „Meine Sachen“.' : 'Du hast Münzen verdient! <b>Kauf dir etwas</b> für deinen Avatar – tippe auf ein Teil. Oder spar sie für etwas Größeres.', S.owned.length?'Weiter':'Jetzt nicht – ich spare', !S.owned.length);
-  if (t===7) return bubble('Jetzt wartet dein erster Fall: <b>Fall X</b>. Die Schulleiterin braucht eure Hilfe. Viel Erfolg!','Los geht’s');
+  if (t===7) return bubble(KLASSE ? 'Fall X habt ihr schon gelöst – stark! Dafür hast du dein erstes <b>Abzeichen</b>. Jetzt wartet die nächste Mission: <b>Die Schülerzeitung</b>.' : 'Jetzt wartet dein erster Fall: <b>Fall X</b>. Die Schulleiterin braucht eure Hilfe. Viel Erfolg!','Los geht’s');
   return '';
 }
 function tutorialModal(){
@@ -722,7 +741,8 @@ function fxInit(){
   S.sw = Object.assign({step:0}, S.sw||{});
 }
 fxInit();
-const chapterOf = k => CH[1].tasks.includes(k) ? 1 : CH[2].tasks.includes(k) ? 2 : 0;
+const chapterOf = k => { for (const c in CH) if (CH[c].tasks.includes(k)) return isNaN(+c) ? c : +c; return 0; };
+const lettersOf = ch => (CH[ch] && CH[ch].m==='zt') ? S.zt.letters : S.fx.letters;
 
 // ---------- shared pieces ----------
 function fxTop(label){
@@ -745,7 +765,7 @@ function swTop(){
   <div class="panel" style="padding:12px 18px"><span class="h" style="font-size:22px">${SW_SENT}</span></div>`;
 }
 function letterSlots(ch){
-  return `<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><span style="font-size:14px;font-weight:600;color:var(--muted)">Gefundene Buchstaben:</span>${CH[ch].tasks.map(k=>{ const got=S.fx.letters.includes(k); return `<span class="h" style="width:40px;height:44px;border:1px solid var(--line);border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:22px;font-weight:700;background:${got?'#ffc83d;color:#14161b':'var(--card2)'}">${got?TASKS[k].letter:'?'}</span>`; }).join('')}</div>`;
+  return `<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><span style="font-size:14px;font-weight:600;color:var(--muted)">Gefundene Buchstaben:</span>${CH[ch].tasks.map(k=>{ const got=lettersOf(ch).includes(k); return `<span class="h" style="width:40px;height:44px;border:1px solid var(--line);border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:22px;font-weight:700;background:${got?'#ffc83d;color:#14161b':'var(--card2)'}">${got?TASKS[k].letter:'?'}</span>`; }).join('')}</div>`;
 }
 function storyCard(inner, btn){ return `<div class="task" style="max-width:760px">${inner}<div><button class="btn o big" data-a="fxNext">${btn}</button></div></div>`; }
 function tipBox(t){ return `<div style="border:1px dashed var(--line);border-radius:16px;background:#1c2a22;padding:12px 16px;display:flex;gap:12px;align-items:flex-start"><div class="coachface" style="width:44px;height:44px">${coachSvg()}</div><span style="font-size:16px;line-height:1.45">${t}</span></div>`; }
@@ -790,14 +810,16 @@ function vTask(k, header){
     const i = ui.i||0, it = T.items[i];
     const opts = T.opts5 ? T.opts5 : it[1];
     const corr = T.opts5 ? it[1] : it[2];
-    const text = T.opts5 ? `Welches Satzglied ist <b style="background:#3a2a1e;border:1px solid var(--line);border-radius:8px;padding:0 8px">${it[0]}</b>?` : it[0];
+    const badge = `<b style="background:#3a2a1e;border:1px solid var(--line);border-radius:8px;padding:0 8px">${it[0]}</b>`;
+    const text = T.opts5 ? (T.ask ? T.ask.replace('{w}', badge) : `Welches Satzglied ist ${badge}?`) : it[0];
     const gap = T.gap || '___';
-    const filled = T.gap ? (it[3]) : opts[corr];
-    const show = T.opts5 ? text : text.replace(gap, ui.done?`<span style="background:#1f3d22;border:1px solid var(--line);border-radius:10px;padding:2px 10px">${filled}</span>`:(T.gap?'<b>da__</b>':'<span style="display:inline-block;min-width:110px;border-bottom:4px solid var(--ink)">&nbsp;</span>'));
+    const filled = T.gap ? (T.fillOpt ? opts[corr] : it[3]) : opts[corr];
+    const show = T.opts5 ? text : text.replace(gap, ui.done?`<span style="background:#1f3d22;border:1px solid var(--line);border-radius:10px;padding:2px 10px">${filled}</span>`:(T.gap?(T.gapShow||'<b>da__</b>'):'<span style="display:inline-block;min-width:110px;border-bottom:4px solid var(--ink)">&nbsp;</span>'));
     const order = T.opts5 || opts.length>2 ? opts.map((o,j)=>[j,o]) : (i%2 ? [[1,opts[1]],[0,opts[0]]] : [[0,opts[0]],[1,opts[1]]]);
-    body = `<div style="font-size:15px;font-weight:600;color:var(--muted)">${T.opts5?'Satzglied':'Satz'} ${i+1} von ${T.items.length}</div>
-      <div class="sentence" id="sent" style="font-size:28px;display:block;line-height:1.6">${show}</div>
-      ${ui.done?'':`<div style="display:flex;gap:12px;flex-wrap:wrap">${order.map(([v,w])=>`<button class="btn big" style="font-size:${T.opts5?18:22}px;min-width:${T.opts5?0:170}px" data-a="tchoice" data-v="${v}">${w}</button>`).join('')}</div>`}`;
+    body = `<div style="font-size:15px;font-weight:600;color:var(--muted)">${T.unit||(T.opts5?'Satzglied':'Satz')} ${i+1} von ${T.items.length}</div>
+      ${T.q?`<div style="font-size:19px;font-weight:600;color:var(--muted)">${T.q}</div>`:''}
+      <div class="sentence" id="sent" style="font-size:${T.small?24:28}px;display:block;line-height:1.6">${show}</div>
+      ${ui.done?'':`<div style="display:flex;gap:12px;flex-wrap:wrap;${T.long?'flex-direction:column;align-items:stretch;max-width:640px':''}">${order.map(([v,w])=>`<button class="btn big ${T.long?'optlong':''}" style="font-size:${T.opts5||T.long?19:22}px;min-width:${T.opts5||T.long?0:170}px" data-a="tchoice" data-v="${v}">${w}</button>`).join('')}</div>`}`;
   } else if (T.type==='suffix') {
     const i = ui.i||0, it = T.items[i];
     body = `<div style="font-size:15px;font-weight:600;color:var(--muted)">Wort ${i+1} von ${T.items.length}</div>
@@ -826,8 +848,8 @@ function vTask(k, header){
       body = `<div class="sentence" style="font-size:26px;display:block;line-height:1.6">${sent.replace('___', `<span style="display:inline-block;min-width:90px;border-bottom:4px solid var(--orange)">${ui.doneKb?`<b style="color:#9cf06a">${T.gapWord}</b>`:'&nbsp;'}</span>`)}</div>
         <b style="font-size:19px">Welches Wort fehlt? Tippe es ein.</b>${ui.doneKb?'':keyboard()}`;
     } else {
-      body = `${T.umstell?'':`<div style="font-size:15px;font-weight:600;color:var(--muted)">Satz ${(ui.i||0)+1} von ${T.items.length}</div>`}
-      <div id="sent" style="display:flex;flex-wrap:wrap;gap:10px;min-height:64px;padding:10px;border:1px dashed var(--line);border-radius:16px;background:var(--card)">${ans.map(j=>`<span class="tok ${ui.done?'ok':''}" style="font-size:22px">${tiles[j]}</span>`).join('') || '<span style="color:#9aa3ad;font-size:18px;padding:10px">Tippe die Kärtchen unten in der richtigen Reihenfolge an.</span>'}</div>
+      body = `${T.umstell?'':`<div style="font-size:15px;font-weight:600;color:var(--muted)">${T.unit||'Satz'} ${(ui.i||0)+1} von ${T.items.length}</div>`}
+      <div id="sent" style="display:flex;flex-wrap:wrap;gap:10px;min-height:64px;padding:10px;border:1px dashed var(--line);border-radius:16px;background:var(--card)">${ans.map((j,p)=>ui.done?`<span class="tok ok" style="font-size:22px">${tiles[j]}</span>`:`<button class="tok" style="font-size:22px" data-a="ounset" data-v="${p}" aria-label="${tiles[j]} zurücknehmen">${tiles[j]}</button>`).join('') || '<span style="color:#9aa3ad;font-size:18px;padding:10px">Tippe die Kärtchen unten in der richtigen Reihenfolge an. Falsch getippt? Tippe das Kärtchen hier oben an, dann wandert es zurück.</span>'}</div>
       <div style="display:flex;flex-wrap:wrap;gap:10px">${pool.map(j=>`<button class="tok" style="font-size:22px;background:#ffc83d;color:#14161b;${ans.includes(j)?'opacity:.3':''}" data-a="otile" data-v="${j}" ${ans.includes(j)||ui.done?'disabled':''}>${tiles[j]}</button>`).join('')}</div>`;
     }
   } else if (T.type==='cloze') {
@@ -845,15 +867,44 @@ function vTask(k, header){
       <div class="sentence" id="sent" style="font-size:26px;display:block;line-height:1.7">${txt}</div>
       ${ui.done?'':`<div style="display:flex;gap:12px;flex-wrap:wrap">${it.slots[s][0].map((o,j)=>`<button class="btn big" style="font-size:22px;min-width:140px" data-a="tslot" data-v="${j}">${o}</button>`).join('')}</div>`}`;
   }
+  else if (T.type==='gaps') {
+    const i = ui.i||0, it = T.items[i], w = it.w, n = w.length, gs = ui.gsel||[];
+    const lo = T.edges ? 0 : 1, hi = T.edges ? n : n-1;
+    const sorted = gs.slice().sort((a,b)=>a-b);
+    const markAt = g => T.quotes ? (g===sorted[0] ? '„' : '“') : T.mark;
+    const cell = g => { const on = ui.done ? it.ans.includes(g) : gs.includes(g);
+      return `<button class="gapbtn ${on?'cut':''} ${ui.flashG&&ui.flashG.includes(g)?'bad':''}" style="${on?'width:30px;color:#14161b;font-size:26px;font-weight:800;line-height:1':''}" data-a="tgsel" data-v="${g}" aria-label="Lücke" ${ui.done?'disabled':''}>${on?markAt(g):''}</button>`; };
+    let html = '';
+    for (let g=0; g<=n; g++) { if (g>=lo && g<=hi) html += cell(g); if (g<n) html += `<span style="padding:6px 3px">${w[g]}</span>`; }
+    body = `<div style="font-size:15px;font-weight:600;color:var(--muted)">Satz ${i+1} von ${T.items.length}</div>
+      <div class="sentence" id="sent" style="font-size:27px;gap:0;align-items:center">${html}</div>`;
+  } else if (T.type==='kblist') {
+    const i = ui.i||0, it = T.items[i];
+    if (!ui.phase) body = `<div style="font-size:15px;font-weight:600;color:var(--muted)">Wort ${i+1} von ${T.items.length}</div>
+      <div style="font-size:18px;color:var(--muted)">Schau dir das Wort genau an:</div>
+      <div class="h" style="align-self:flex-start;font-size:46px;font-weight:700;letter-spacing:.04em;background:#f6f1e4;color:#1b1b1f;border-radius:14px;padding:12px 28px">${it[0]}</div>
+      <div style="font-size:20px">${it[1].replace('___', `<b style="color:#c6ff3d">${it[0]}</b>`)}</div>`;
+    else body = `<div style="font-size:15px;font-weight:600;color:var(--muted)">Wort ${i+1} von ${T.items.length}</div>
+      <div class="sentence" style="font-size:26px;display:block;line-height:1.6">${it[1].replace('___', `<span style="display:inline-block;min-width:120px;border-bottom:4px solid var(--orange)">${ui.done?`<b style="color:#9cf06a">${it[0]}</b>`:'&nbsp;'}</span>`)}</div>
+      <b style="font-size:19px">Schreib das Wort aus dem Kopf.</b>${ui.done?'':keyboard()}`;
+  } else if (T.type==='grid') {
+    const G = T._grid || (T._grid = makeGrid(T.words, 10, 8, T.seed||777));
+    const gs = ui.gsel||[], gf = ui.gfound||[]; const foundCells = new Set(gf.flatMap(w=>G.place[w]));
+    body = `<div style="display:flex;gap:22px;flex-wrap:wrap;align-items:flex-start">
+        <div class="grid" style="grid-template-columns:repeat(${G.cols},1fr)">${G.g.flat().map((L,i)=>`<button class="gcell ${foundCells.has(i)?'ok':gs.includes(i)?'sel':''}" data-a="tgcell" data-v="${i}" ${foundCells.has(i)?'disabled':''}>${L}</button>`).join('')}</div>
+        <div style="display:flex;flex-direction:column;gap:8px;min-width:160px">${T.words.map(w=>`<span class="tok ${gf.includes(w)?'ok':''}" style="font-size:18px;${gf.includes(w)?'text-decoration:line-through':''}">${w.charAt(0)+w.slice(1).toLowerCase()}</span>`).join('')}<span style="font-size:15px;color:var(--muted)">${gf.length} von ${T.words.length} gefunden</span></div></div>`;
+  }
   const multi = ['tapset','fix','capall','split','cloze'].includes(T.type);
-  const isItems = ['choice','suffix','comma','slots'].includes(T.type) || (T.type==='order' && !T.umstell);
+  const isItems = ['choice','suffix','comma','slots','gaps','kblist'].includes(T.type) || (T.type==='order' && !T.umstell);
   const lastItem = !isItems || (ui.i||0) >= (T.items.length-1);
   let btn = '';
-  if (T.type==='order' && !ui.done && ui.phase!=='kb') btn = `<button class="btn big" data-a="oclear">Löschen</button> <button class="btn o big" data-a="ocheck" ${(ui.ans||[]).length===(T.umstell?T.tiles:T.items[ui.i||0]).length?'':'disabled'}>Prüfen</button>`;
+  if (T.type==='order' && !ui.done && ui.phase!=='kb') btn = `<button class="btn big" data-a="oundo" ${(ui.ans||[]).length?'':'disabled'}>↩ Rückgängig</button> <button class="btn big" data-a="oclear" ${(ui.ans||[]).length>1?'':'disabled'}>Alles löschen</button> <button class="btn o big" data-a="ocheck" ${(ui.ans||[]).length===(T.umstell?T.tiles:T.items[ui.i||0]).length?'':'disabled'}>Prüfen</button>`;
   else if (ui.done || ui.doneKb) btn = `<button class="btn o big" data-a="tnext">${lastItem ? 'Fertig' : 'Nächstes'}</button>`;
   else if (multi) btn = `<button class="btn o big" data-a="tcheck" ${(T.type==='split'||T.type==='cloze'||(ui.sel||[]).length)?'':'disabled'}>Prüfen</button>`;
+  else if (T.type==='gaps') btn = `<button class="btn o big" data-a="tgcheck" ${(ui.gsel||[]).length?'':'disabled'}>Prüfen</button>`;
+  else if (T.type==='kblist' && !ui.phase) btn = `<button class="btn o big" data-a="tkbcover">Verdecken und schreiben</button>`;
   return header + `<div class="task">${ch?letterSlots(ch):''}
-    <div class="qhead"><span class="tag">${ch?`Aufgabe ${CH[ch].tasks.indexOf(k)+1} von ${CH[ch].tasks.length}`:'Satz der Woche'}</span><button class="btn" data-a="tipShow">Tipp</button></div>
+    <div class="qhead"><span class="tag">${ch?`Aufgabe ${CH[ch].tasks.indexOf(k)+1} von ${CH[ch].tasks.length}`:T.side?'Sidequest':'Satz der Woche'}</span><button class="btn" data-a="tipShow">Tipp</button></div>
     <h1 class="h" style="margin:0;font-size:30px">${T.title}</h1>
     ${body}
     <div class="fb" id="fb">${ui.fb||''}</div>
@@ -905,28 +956,30 @@ function taskSingle(correct, explain){
 function nextItem(){ ui = {k:ui.k, started:true, i:(ui.i||0)+1, pts:ui.pts}; render(); }
 function taskFinish(){
   const T = TASKS[ui.k]; const ch = chapterOf(ui.k);
-  const coins = 5 + (ui.pts||0); const xp = ch ? 25 : 15;
-  if (ch) { if (!S.fx.letters.includes(ui.k)) S.fx.letters.push(ui.k); S.fx.step++; } else { S.sw.step++; }
+  const coins = 5 + (ui.pts||0); const xp = ch ? 25 : T.side ? 20 : 15;
+  if (ch) { const L = lettersOf(ch); if (!L.includes(ui.k)) L.push(ui.k); if (CH[ch].m==='zt') S.zt.step++; else S.fx.step++; } else if (T.side) { S.zt.step++; } else { S.sw.step++; }
   reward(coins, xp);
   if (ch) modal(`<h2 class="h">Aufgabe geschafft!</h2><div style="display:flex;align-items:center;gap:16px"><span class="h" style="width:64px;height:72px;border:1px solid var(--line);border-radius:14px;background:#ffc83d;color:#14161b;display:flex;align-items:center;justify-content:center;font-size:38px;font-weight:700">${T.letter}</span><p>Du hast einen Buchstaben für das Lösungswort gefunden!</p></div><div class="reward"><div>${COIN} +${coins}</div><div>+${xp} XP</div></div><button class="btn o big" data-a="closeModalR">Weiter</button>`);
   else toast(`+${coins} Münzen · +${xp} XP`);
   ui = {}; if (!ch) { render(); scrollTopMain(); }
+  save();
 }
 const scrollTopMain = () => { const m=document.getElementById('main'); if(m) m.scrollTop=0; };
 
 // ---------- solution word ----------
 function vWord(ch){
+  ui.wch = ch;
   const tasks = CH[ch].tasks, word = CH[ch].word;
   const pool = ui.pool || (ui.pool = tasks.map((k,i)=>({l:TASKS[k].letter,i})));
   const ans = ui.ans || (ui.ans = []);
   const n = word.length;
   return `<div class="task">
     <h1 class="h" style="margin:0;font-size:30px">Ordne die Buchstaben zum Lösungswort.</h1>
-    ${tipBox('Tippe die Buchstaben in der richtigen Reihenfolge an. Kleiner Tipp: '+CH[ch].hint)}
-    <div style="display:flex;gap:10px;min-height:84px;flex-wrap:wrap" id="sent">${[...Array(n).keys()].map(j=>`<span class="h" style="width:64px;height:76px;border:3px ${ans[j]!=null?'solid':'dashed'} var(--ink);border-radius:14px;display:flex;align-items:center;justify-content:center;font-size:38px;font-weight:700;background:${ui.done?'#1f3d22':'var(--card2)'}">${ans[j]!=null?pool[ans[j]].l:''}</span>`).join('')}</div>
+    ${tipBox('Tippe die Buchstaben in der richtigen Reihenfolge an. Falsch getippt? Tippe den Buchstaben oben an, dann wandert er zurück. Kleiner Tipp: '+CH[ch].hint)}
+    <div style="display:flex;gap:10px;min-height:84px;flex-wrap:wrap" id="sent">${[...Array(n).keys()].map(j=>`<${ans[j]!=null&&!ui.done?'button data-a="wunset" data-v="'+j+'"':'span'} class="h" style="width:64px;height:76px;border:2px ${ans[j]!=null?'solid':'dashed'} var(--ink);border-radius:14px;display:flex;align-items:center;justify-content:center;font-size:38px;font-weight:700;color:var(--text);padding:0;background:${ui.done?'#1f3d22':'var(--card2)'}">${ans[j]!=null?pool[ans[j]].l:''}</${ans[j]!=null&&!ui.done?'button':'span'}>`).join('')}</div>
     <div style="display:flex;gap:10px;flex-wrap:wrap">${pool.map((p,i)=>`<button class="h" data-a="wtile" data-v="${i}" ${ans.includes(i)||ui.done?'disabled':''} style="width:64px;height:76px;border:1px solid var(--line);border-radius:14px;background:${ans.includes(i)?'var(--card2)':'#ffc83d;color:#14161b'};font-size:38px;font-weight:700;cursor:pointer;opacity:${ans.includes(i)?.35:1}">${p.l}</button>`).join('')}</div>
     <div class="fb" id="fb">${ui.fb||''}</div>
-    <div style="display:flex;gap:12px">${ui.done?`<button class="btn o big" data-a="fxNext">Weiter</button>`:`<button class="btn big" data-a="wclear">Löschen</button><button class="btn o big" data-a="wcheck" ${ans.length===n?'':'disabled'}>Prüfen</button>`}</div></div>`;
+    <div style="display:flex;gap:12px">${ui.done?`<button class="btn o big" data-a="${CH[ch].m==='zt'?'ztNext':'fxNext'}">Weiter</button>`:`<button class="btn big" data-a="wundo" ${ans.length?'':'disabled'}>↩ Rückgängig</button><button class="btn big" data-a="wclear" ${ans.length>1?'':'disabled'}>Alles löschen</button><button class="btn o big" data-a="wcheck" ${ans.length===n?'':'disabled'}>Prüfen</button>`}</div></div>`;
 }
 
 // ---------- sidequest Brandt: nouns with strokes, then Suchsel ----------
@@ -1023,7 +1076,7 @@ function vFx(){
   if (st==='sus') return fxTop('Die Verdächtigen') + `<div class="page"><p class="lead">Vier Personen waren am Freitag in der Nähe der Kasse. Eine von ihnen ist X. Ihre Steckbriefe hängen ab jetzt an deiner <b>Pinnwand</b>.</p>
     <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px">${SUS.map(s=>`<div class="panel" style="padding:12px;display:flex;flex-direction:column;gap:8px"><div style="border-radius:12px;overflow:hidden;border:1px solid var(--line);aspect-ratio:6/7">${s.svg}</div><b class="h" style="font-size:20px">${s.name}</b><span style="color:var(--muted);font-size:14px">${s.role}</span><ul style="margin:0;padding-left:18px;font-size:15px;line-height:1.4">${s.facts.map(f=>`<li>${f}</li>`).join('')}</ul></div>`).join('')}</div>
     <div><button class="btn o big" data-a="fxNext">Die Ermittlung beginnt</button></div></div>`;
-  if (TASKS[st]) return vTask(st, fxTop(chapterOf(st)===1?L1:L2));
+  if (TASKS[st]) return vTask(st, fxTop(chapterOf(st)==1?L1:L2));
   if (st==='word1') return fxTop('Kapitel 1: Das Lösungswort') + vWord(1);
   if (st==='word2') return fxTop('Kapitel 2: Das Lösungswort') + vWord(2);
   if (st==='spur1') return fxTop('Kapitel 1: Die erste Spur') + storyCard(`
@@ -1070,11 +1123,12 @@ function vSw(){
 
 // ---------- events ----------
 function kbSubmit(){
-  const T = TASKS[ui.k]; const want = T.type==='kbtask' ? T.answer : T.gapWord; const got = (ui.kb||'').trim();
+  const T = TASKS[ui.k]; const want = T.type==='kbtask' ? T.answer : T.type==='kblist' ? T.items[ui.i||0][0] : T.gapWord; const got = (ui.kb||'').trim();
   ui.tries = (ui.tries||0)+1;
-  if (got===want) { if (T.type==='kbtask') ui.done=true; else ui.doneKb=true; ui.pts=(ui.pts||0)+itemPts(ui.tries)*2; ui.fb=`<span style="color:#9cf06a">Richtig: ${want}!</span>`; sGood(); render(); return; }
+  if (got===want) { if (T.type==='kbtask'||T.type==='kblist') ui.done=true; else ui.doneKb=true; ui.pts=(ui.pts||0)+itemPts(ui.tries)*2; ui.fb=`<span style="color:#9cf06a">Richtig: ${want}!</span>`; sGood(); render(); return; }
   sBad(); ui.kbBad=true;
-  if (got.toLowerCase()===want.toLowerCase()) ui.fb = T.type==='kbtask' ? `Fast! ${T.caseHint}` : 'Fast! Achte auf die Groß- und Kleinschreibung: Nomen schreibt man groß.';
+  if (got.toLowerCase()===want.toLowerCase()) ui.fb = T.type==='kbtask' ? `Fast! ${T.caseHint}` : T.type==='kblist' ? 'Fast! Achte auf die Groß- und Kleinschreibung.' : 'Fast! Achte auf die Groß- und Kleinschreibung: Nomen schreibt man groß.';
+  else if (T.type==='kblist' && ui.tries>=2) { ui.fb = `Noch nicht. Schau nochmal hin: <b>${want}</b>`; ui.kb=''; }
   else ui.fb = 'Das stimmt noch nicht. Versuch es nochmal.';
   render(); setTimeout(()=>{ ui.kbBad=false; }, 400);
 }
@@ -1090,7 +1144,18 @@ function fxEvent(a, v, b){
   if (a==='tipShow') { const T=TASKS[ui.k]; modal(`<h2 class="h">Tipp</h2><div style="font-size:18px;line-height:1.55">${T.tip}</div><button class="btn o big" data-a="closeModal">Alles klar</button>`); return true; }
   if (a==='ttok') { if (ui.done) return true; const i=+v; ui.sel=ui.sel||[]; ui.sel = ui.sel.includes(i)? ui.sel.filter(x=>x!==i) : ui.sel.concat(i); ui.fb=''; render(); return true; }
   if (a==='tcheck') { taskCheckMulti(); return true; }
-  if (a==='tchoice') { const T=TASKS[ui.k], it=T.items[ui.i||0]; const corr = T.opts5 ? it[1] : it[2]; taskSingle((+v)===corr, T.opts5 ? `„${it[0]}“ ist ${['das Subjekt','das Prädikat','das Akkusativobjekt','die adverbiale Bestimmung der Zeit','die adverbiale Bestimmung des Ortes'][corr]}.` : T.explain(it)); return true; }
+  if (a==='tchoice') { const T=TASKS[ui.k], it=T.items[ui.i||0]; const corr = T.opts5 ? it[1] : it[2]; taskSingle((+v)===corr, T.explain ? T.explain(it) : `„${it[0]}“ ist ${['das Subjekt','das Prädikat','das Akkusativobjekt','die adverbiale Bestimmung der Zeit','die adverbiale Bestimmung des Ortes'][corr]}.`); return true; }
+  if (a==='tgsel') { if (ui.done) return true; const g=+v; ui.gsel=ui.gsel||[]; ui.gsel = ui.gsel.includes(g)? ui.gsel.filter(x=>x!==g) : ui.gsel.concat(g); ui.flashG=null; ui.fb=''; render(); return true; }
+  if (a==='tgcheck') { const T=TASKS[ui.k], it=T.items[ui.i||0]; const a1=(ui.gsel||[]).slice().sort((x,y)=>x-y).join(','), a2=it.ans.slice().sort((x,y)=>x-y).join(',');
+    if (a1===a2) { ui.flashG=null; taskSingle(true, T.okText||'Richtig!'); }
+    else { ui.flashG=(ui.gsel||[]).filter(g=>!it.ans.includes(g)); const miss = it.ans.filter(g=>!(ui.gsel||[]).includes(g)).length; ui.tries=(ui.tries||0)+1; sBad(); ui.fb = ui.flashG.length ? (T.quotes?'Ein Anführungszeichen sitzt an der falschen Stelle (rot). Tippe es nochmal an.':'Da gehört kein Komma hin (rot). Tippe die Lücke nochmal an.') : (miss===1?'Es fehlt noch eins.':`Es fehlen noch ${miss}.`); render(); shakeSent(); }
+    return true; }
+  if (a==='tkbcover') { ui.phase='write'; ui.kb=''; ui.fb=''; render(); return true; }
+  if (a==='tgcell') { const T=TASKS[ui.k], G=T._grid; const i=+v; ui.gsel=ui.gsel||[]; ui.gfound=ui.gfound||[];
+    ui.gsel = ui.gsel.includes(i)? ui.gsel.filter(x=>x!==i) : ui.gsel.concat(i); ui.fb='';
+    for (const w of T.words) { if (ui.gfound.includes(w)) continue; const cells=G.place[w]; const fc=new Set(ui.gfound.flatMap(x=>G.place[x])); if (cells.every(c=>ui.gsel.includes(c)||fc.has(c)) && cells.some(c=>ui.gsel.includes(c))) { ui.gfound.push(w); ui.gsel=ui.gsel.filter(c=>!cells.includes(c)); sGood(); ui.fb=`<span style="color:#9cf06a">Gefunden: ${w.charAt(0)+w.slice(1).toLowerCase()}!</span>`; } }
+    if (ui.gfound.length===T.words.length) { ui.done=true; ui.pts=6; ui.fb='<span style="color:#9cf06a">Alle Wörter gefunden!</span>'; }
+    render(); return true; }
   if (a==='tsuf') { const T=TASKS[ui.k], it=T.items[ui.i||0]; taskSingle(v===it[3], `${it[1]} ${it[2]}${it[3]} – ein Nomen, also groß!`); return true; }
   if (a==='tgap') { const T=TASKS[ui.k]; const words=T.items[ui.i||0].split(' '); const ci=words.indexOf('dass')-1; if ((+v)===ci) { ui.flash=null; taskSingle(true,'Richtig! Vor „dass“ steht ein Komma.'); } else { ui.flash=+v; taskSingle(false); } return true; }
   if (a==='tcut') { const j=+v; ui.cuts=ui.cuts||[]; ui.cuts = ui.cuts.includes(j)? ui.cuts.filter(x=>x!==j) : ui.cuts.concat(j); ui.fb=''; render(); return true; }
@@ -1100,12 +1165,14 @@ function fxEvent(a, v, b){
     else { sBad(); ui.fb='Nicht ganz – versuch es nochmal.'; render(); shakeSent(); } return true; }
   if (a==='tnext') {
     const T=TASKS[ui.k];
-    const isItems = ['choice','suffix','comma','slots'].includes(T.type) || (T.type==='order' && !T.umstell);
+    const isItems = ['choice','suffix','comma','slots','gaps','kblist'].includes(T.type) || (T.type==='order' && !T.umstell);
     if (isItems && (ui.i||0) < T.items.length-1) { const keep = {k:ui.k, started:true, i:(ui.i||0)+1, pts:ui.pts}; ui = keep; render(); return true; }
     taskFinish(); return true;
   }
   if (a==='otile') { ui.ans.push(+v); ui.fb=''; render(); return true; }
   if (a==='oclear') { ui.ans=[]; ui.fb=''; render(); return true; }
+  if (a==='oundo') { (ui.ans||[]).pop(); ui.fb=''; render(); return true; }
+  if (a==='ounset') { if (ui.done) return true; ui.ans.splice(+v,1); ui.fb=''; render(); return true; }
   if (a==='ocheck') {
     const T=TASKS[ui.k]; ui.tries=(ui.tries||0)+1;
     if (T.umstell) {
@@ -1116,7 +1183,7 @@ function fxEvent(a, v, b){
     }
     const it = T.items[ui.i||0];
     if (ui.ans.every((j,p)=>it[j]===it[p])) { ui.done=true; ui.pts=(ui.pts||0)+itemPts(ui.tries); ui.fb='<span style="color:#9cf06a">Richtig!</span>'; sGood(); render(); }
-    else { sBad(); ui.fb='Die Reihenfolge stimmt noch nicht. Tippe auf „Löschen“ und versuch es nochmal.'; render(); shakeSent(); }
+    else { sBad(); ui.fb='Die Reihenfolge stimmt noch nicht. Tippe oben die Kärtchen an, die falsch sind – sie wandern zurück.'; render(); shakeSent(); }
     return true;
   }
   if (a==='kbKey') { ui.kb=(ui.kb||'')+v; if (ui.shift) ui.shift=false; ui.fb=''; render(); return true; }
@@ -1125,14 +1192,16 @@ function fxEvent(a, v, b){
   if (a==='kbOk') { kbSubmit(); return true; }
   if (a==='wtile') { if (ui.done) return true; ui.ans.push(+v); ui.fb=''; render(); return true; }
   if (a==='wclear') { ui.ans=[]; ui.fb=''; render(); return true; }
+  if (a==='wundo') { if (ui.done) return true; (ui.ans||[]).pop(); ui.fb=''; render(); return true; }
+  if (a==='wunset') { if (ui.done) return true; ui.ans.splice(+v,1); ui.fb=''; render(); return true; }
   if (a==='wcheck') {
-    const ch = fxStep()==='word1' ? 1 : 2; const want = CH[ch].word;
+    const ch = ui.wch || (fxStep()==='word1' ? 1 : 2); const want = CH[ch].word;
     const w = ui.ans.map(i=>ui.pool[i].l).join('');
     if (w===want) { ui.done=true; ui.fb=`<span style="color:#9cf06a">Richtig: ${want}!</span>`; sGood();
-      const sp = ch===1 ? {t:'TINTE', d:'Der Brief von X ist mit grüner Tinte geschrieben.'} : {t:'BRILLE', d:'Unter dem Schreibtisch lag ein Stück von einem Brillenglas.'};
-      if (!S.fx.spuren.find(x=>x.t===sp.t)) S.fx.spuren.push(sp);
+      const sp = ch===1 ? {t:'TINTE', d:'Der Brief von X ist mit grüner Tinte geschrieben.'} : ch===2 ? {t:'BRILLE', d:'Unter dem Schreibtisch lag ein Stück von einem Brillenglas.'} : null;
+      if (sp && !S.fx.spuren.find(x=>x.t===sp.t)) S.fx.spuren.push(sp);
       reward(10, 20); render(); }
-    else { sBad(); ui.fb='Das ergibt noch kein Wort. Tippe auf „Löschen“ und versuch es nochmal.'; render(); shakeSent(); }
+    else { sBad(); ui.fb='Das ergibt noch kein Wort. Tippe oben einen Buchstaben an, dann wandert er zurück.'; render(); shakeSent(); }
     return true;
   }
   if (a==='stok') {
@@ -1145,7 +1214,7 @@ function fxEvent(a, v, b){
   if (a==='gcell') {
     const i=+v; ui.gsel=ui.gsel||[]; ui.gfound=ui.gfound||[];
     ui.gsel = ui.gsel.includes(i)? ui.gsel.filter(x=>x!==i) : ui.gsel.concat(i); ui.fb='';
-    for (const w of SIDE_BRANDT.grid) { if (ui.gfound.includes(w)) continue; const cells=GRID.place[w]; if (cells.every(c=>ui.gsel.includes(c))) { ui.gfound.push(w); ui.gsel=ui.gsel.filter(c=>!cells.includes(c)); sGood(); ui.fb=`<span style="color:#9cf06a">Gefunden: ${w.charAt(0)+w.slice(1).toLowerCase()}!</span>`; } }
+    for (const w of SIDE_BRANDT.grid) { if (ui.gfound.includes(w)) continue; const cells=GRID.place[w]; const fc=new Set(ui.gfound.flatMap(x=>GRID.place[x])); if (cells.every(c=>ui.gsel.includes(c)||fc.has(c)) && cells.some(c=>ui.gsel.includes(c))) { ui.gfound.push(w); ui.gsel=ui.gsel.filter(c=>!cells.includes(c)); sGood(); ui.fb=`<span style="color:#9cf06a">Gefunden: ${w.charAt(0)+w.slice(1).toLowerCase()}!</span>`; } }
     if (ui.gfound.length===SIDE_BRANDT.grid.length) { S.fx.side.brandt=true; reward(5+Math.max(0,10-(ui.tries||0)), 40); }
     render(); return true;
   }
@@ -1154,12 +1223,246 @@ function fxEvent(a, v, b){
   return false;
 }
 
+// ================= MISSION: Die Schülerzeitung (Klassenversion) =================
+const MILA = {face:'b', skin:'#c98e62', hair:'curly', hairCol:'#2b1a10', top:{type:'hoodie', col:'#7c3aed', inner:'#ffffff'}, earrings:true, grin:true};
+const OKAFOR = {face:'f', skin:'#6b4228', hair:'fade', hairCol:'#141414', top:{type:'jacket', col:'#2e3b4e', inner:'#ffffff'}, glasses:true, grin:true};
+const pSvg = o => `<svg viewBox="40 30 320 330" style="width:100%;height:100%;display:block;background:#2a2f3a" aria-hidden="true">${avatar(o)}</svg>`;
+const DOG = `<svg viewBox="0 0 400 380" style="width:100%;height:100%;display:block" aria-hidden="true">
+  <rect width="400" height="380" fill="#2a3a1d"/>
+  <path d="M290,250 Q350,230 345,170" fill="none" stroke="#1b1b1f" stroke-width="22" stroke-linecap="round"/><path d="M290,250 Q350,230 345,170" fill="none" stroke="#b07a4a" stroke-width="12" stroke-linecap="round"/>
+  <ellipse cx="200" cy="275" rx="92" ry="82" fill="#b07a4a" stroke="#1b1b1f" stroke-width="6"/>
+  <rect x="148" y="300" width="34" height="70" rx="14" fill="#b07a4a" stroke="#1b1b1f" stroke-width="6"/><rect x="218" y="300" width="34" height="70" rx="14" fill="#b07a4a" stroke="#1b1b1f" stroke-width="6"/>
+  <circle cx="200" cy="262" r="17" fill="#fff"/><path d="M212,268 Q218,296 190,310 Q204,288 198,272 Z" fill="#fff"/>
+  <path d="M140,196 Q200,226 260,196" fill="none" stroke="#1b1b1f" stroke-width="20" stroke-linecap="round"/><path d="M140,196 Q200,226 260,196" fill="none" stroke="#e0413a" stroke-width="12" stroke-linecap="round"/>
+  <circle cx="200" cy="224" r="11" fill="#ffc83d" stroke="#1b1b1f" stroke-width="4"/>
+  <path d="M146,96 Q96,104 108,196 Q132,192 150,140 Z" fill="#8a5a32" stroke="#1b1b1f" stroke-width="6" stroke-linejoin="round"/>
+  <path d="M254,96 Q304,104 292,196 Q268,192 250,140 Z" fill="#8a5a32" stroke="#1b1b1f" stroke-width="6" stroke-linejoin="round"/>
+  <circle cx="200" cy="140" r="68" fill="#b07a4a" stroke="#1b1b1f" stroke-width="6"/>
+  <ellipse cx="200" cy="172" rx="36" ry="27" fill="#ecd3ad" stroke="#1b1b1f" stroke-width="5"/>
+  <ellipse cx="200" cy="158" rx="13" ry="9" fill="#1b1b1f"/>
+  <path d="M200,166 L200,178 M200,178 Q190,188 182,182 M200,178 Q210,188 218,182" fill="none" stroke="#1b1b1f" stroke-width="4" stroke-linecap="round"/>
+  <path d="M194,184 Q200,202 206,184 Z" fill="#f28b9b" stroke="#1b1b1f" stroke-width="3"/>
+  <circle cx="176" cy="128" r="9" fill="#1b1b1f"/><circle cx="224" cy="128" r="9" fill="#1b1b1f"/><circle cx="179" cy="125" r="3" fill="#fff"/><circle cx="227" cy="125" r="3" fill="#fff"/>
+</svg>`;
+function patchSvg(kind, got, size){
+  const s = size||96, col = kind==='fallx' ? '#ff6a1a' : '#38bdf8', bg = kind==='fallx' ? '#241a16' : '#14222e';
+  const motif = kind==='fallx'
+    ? `<circle cx="44" cy="44" r="15" fill="none" stroke="${got?col:'#4b5160'}" stroke-width="6"/><line x1="55" y1="55" x2="70" y2="70" stroke="${got?col:'#4b5160'}" stroke-width="8" stroke-linecap="round"/>`
+    : `<rect x="28" y="30" width="44" height="40" rx="4" fill="none" stroke="${got?col:'#4b5160'}" stroke-width="5"/><line x1="35" y1="42" x2="65" y2="42" stroke="${got?col:'#4b5160'}" stroke-width="5"/><line x1="35" y1="52" x2="56" y2="52" stroke="${got?col:'#4b5160'}" stroke-width="4"/><line x1="35" y1="61" x2="60" y2="61" stroke="${got?col:'#4b5160'}" stroke-width="4"/>`;
+  return `<svg viewBox="0 0 100 100" width="${s}" height="${s}" aria-hidden="true"><circle cx="50" cy="50" r="47" fill="${got?bg:'#1b1e25'}"/><circle cx="50" cy="50" r="41" fill="none" stroke="${got?col:'#3a3f4a'}" stroke-width="3" stroke-dasharray="6 5"/>${motif}</svg>`;
+}
+const BADGES = [{k:'fallx', name:'Fall X gelöst'}, {k:'zeitung', name:'Schülerzeitung'}];
+
+const ZT_STEPS = ['zintro','zmila','z1','z2','z3','z4','z5','zword1','zend1','sb1','sb2','sbend','z2intro','z6','z7','z8','z9','z10','zword2','zend2','sk1','sk2','skend','z3intro','z11','z12','z13','z14','z15','zword3','zfinal','zpaper','zdone'];
+Object.assign(CH, {
+  Z1: {m:'zt', tasks:['z1','z2','z3','z4','z5'], word:'TITEL', hint:'Die große Überschrift ganz oben auf einer Zeitungsseite.', label:'Kapitel 1: Die Redaktion'},
+  Z2: {m:'zt', tasks:['z6','z7','z8','z9','z10'], word:'ZITAT', hint:'So nennt man einen Satz, den jemand genau so gesagt hat.', label:'Kapitel 2: Die Interviews'},
+  Z3: {m:'zt', tasks:['z11','z12','z13','z14','z15'], word:'KOMMA', hint:'Ein Satzzeichen – und bald auch ein Name!', label:'Kapitel 3: Der Artikel'},
+});
+const T_GROSS = 'Nomen schreibt man <b>groß</b>. Trick: Passt „der“, „die“ oder „das“ davor? Dann ist es ein Nomen.<br><i>der Artikel, die Zeitung, das Foto</i><br><br>Alle anderen Wörter schreibt man <b>klein</b> – außer am <b>Satzanfang</b>.';
+const T_PRAET = 'Ein Bericht steht meistens im <b>Präteritum</b>. Das ist die Zeitform für Berichte und Erzählungen.<br><i>er spielt → er spielte · sie läuft → sie lief · wir gewinnen → wir gewannen</i>';
+Object.assign(TASKS, {
+  // ---------- Kapitel 1: Die Redaktion ----------
+  z1: {type:'fix', letter:'E', title:'Milas Überschriften', tip:'Mila hat schnell ein paar Überschriften notiert. Darin sind <b>6 Fehler</b> bei der Groß- und Kleinschreibung.<br><br>'+T_GROSS+'<br><br>Tippe die <b>falsch geschriebenen</b> Wörter an.',
+       text:'Klasse 8 löst den {fall|Fall}. Die {kasse|Kasse} war in der Bibliothek. Ein {Spannender|spannender} Krimi an der Lindenschule. Das {geld|Geld} ist wieder da. Detektive arbeiten {Schnell|schnell} und genau. Mehr {spenden|Spenden} für das Tierheim.'},
+  z2: {type:'choice', letter:'T', title:'Groß oder klein?', tip:T_GROSS,
+       items:[['Mila schreibt einen ___ für die Schülerzeitung.',['Artikel','artikel'],0],['Die Klasse hat ___ gearbeitet.',['Fleißig','fleißig'],1],['Herr Okafor macht ein ___ von der Klasse.',['Foto','foto'],0],['Alle wollen den Artikel ___.',['Lesen','lesen'],1],['Die ___ erscheint am Freitag.',['Zeitung','zeitung'],0],['Das Tierheim freut sich ___.',['Sehr','sehr'],1]],
+       explain:(it)=> it[2]===0 ? `„${it[1][0]}“ ist ein Nomen – also groß.` : `„${it[1][1]}“ ist kein Nomen – also klein.`},
+  z3: {type:'choice', letter:'L', title:'Welche Wortart?', unit:'Wort', ask:'Welche Wortart ist {w}?', opts5:['Nomen','Verb','Adjektiv'],
+       tip:'<b>Nomen</b>: „der, die, das“ passt davor. <i>die Zeitung</i><br><b>Verb</b>: sagt, was jemand tut. <i>schreiben</i><br><b>Adjektiv</b>: sagt, wie etwas ist. <i>spannend</i>',
+       items:[['Zeitung',0],['schreiben',1],['spannend',2],['Redaktion',0],['fragen',1],['ehrlich',2],['Foto',0],['schnell',2]],
+       explain:(it)=> `„${it[0]}“ ist ${['ein Nomen','ein Verb','ein Adjektiv'][it[1]]}.`},
+  z4: {type:'kblist', letter:'I', title:'Merkwörter', tip:'Manche Wörter muss man sich einfach <b>merken</b>. So geht’s:<br>1. Schau dir das Wort genau an.<br>2. Tippe auf „Verdecken und schreiben“.<br>3. Schreib es aus dem Kopf auf.',
+       items:[['wieder','Mila ist ___ in der Redaktion.'],['plötzlich','Die Kasse war ___ weg.'],['vielleicht','Das Foto kommt ___ heute noch.'],['nämlich','Mila ist aufgeregt. Sie schreibt ___ ihren ersten großen Artikel.']]},
+  z5: {type:'capall', letter:'T', title:'Alles kleingeschrieben!', tip:'In Milas Notizen ist <b>alles</b> kleingeschrieben.<br><br>Tippe alle Wörter an, die man großschreibt. Denk an die <b>Nomen</b> – und an die <b>Satzanfänge</b>!',
+       text:'Am Montag kam Mila in die Klasse. Sie hatte einen Block und einen Stift dabei. Die Schüler erzählten von den Rätseln. Mila schrieb alles auf. Herr Okafor machte ein Foto.'},
+  // ---------- Sidequest Herr Brandt ----------
+  sb1: {type:'slots', side:true, title:'Der Spielbericht im Präteritum', tip:T_PRAET,
+        items:[{name:'Präteritum', text:'Am Samstag ___ meine Mannschaft gegen den SV Eichdorf.', slots:[[['spielt','spielte','gespielt'],1]]},
+               {name:'Präteritum', text:'Nach zehn Minuten ___ Jonas das erste Tor.', slots:[[['schießt','geschossen','schoss'],2]]},
+               {name:'Präteritum', text:'Die Zuschauer ___ laut.', slots:[[['jubelten','jubeln','gejubelt'],0]]},
+               {name:'Präteritum', text:'In der Pause ___ alle Tee.', slots:[[['trinken','getrunken','tranken'],2]]},
+               {name:'Präteritum', text:'Am Ende ___ wir 3:1.', slots:[[['gewannen','gewinnen','gewonnen'],0]]},
+               {name:'Präteritum', text:'Ich ___ sehr stolz auf mein Team.', slots:[[['bin','war','gewesen'],1]]}]},
+  sb2: {type:'grid', side:true, title:'Suchsel: Zeitungswörter', seed:913, words:['ZEITUNG','FOTO','TITEL','ZITAT','BERICHT','PRESSE'],
+        tip:'In Herrn Brandts Trainingsplan haben sich <b>6 Zeitungswörter</b> versteckt.<br><br>Tippe die Buchstaben eines Wortes <b>einzeln</b> an. Wenn ein Wort komplett markiert ist, wird es grün. Die Wörter stehen waagerecht oder senkrecht.'},
+  // ---------- Kapitel 2: Die Interviews ----------
+  z6: {type:'choice', letter:'T', title:'das oder dass?', tip:T_DASS,
+       items:[['Frau Kaya sagt, ___ sie sehr erleichtert ist.',['das','dass'],1],['___ Geld ist wieder im Sekretariat.',['Das','Dass'],0],['Leon hofft, ___ er bald wieder ermitteln darf.',['das','dass'],1],['Ist ___ die Kasse vom Basar?',['das','dass'],0],['Dr. Berger findet es toll, ___ die Klasse so genau gearbeitet hat.',['das','dass'],1],['Mila zeigt uns ___ Foto für die Titelseite.',['das','dass'],0]],
+       explain:(it)=> it[2]===0 ? 'Hier passt „dieses“ – also das.' : 'Komma davor, nicht ersetzbar – also dass.'},
+  z7: {type:'choice', letter:'A', title:'Was wurde gesagt?', q:'Was ist hier die wörtliche Rede?', long:true, small:true,
+       tip:'<b>Wörtliche Rede</b> ist das, was jemand <b>genau so</b> gesagt hat.<br>Der <b>Begleitsatz</b> sagt, <b>wer</b> spricht.<br><br><i>Leon sagt: Ich habe das Geld gezählt.</i><br>Begleitsatz: <b>Leon sagt</b><br>Wörtliche Rede: <b>Ich habe das Geld gezählt.</b>',
+       items:[['Leon sagt: Ich habe das Geld gezählt.',['Ich habe das Geld gezählt.','Leon sagt','sagt: Ich habe'],0],
+              ['Frau Kaya ruft: Die Kasse ist wieder da!',['Frau Kaya ruft','Die Kasse ist wieder da!','ruft: Die Kasse'],1],
+              ['Mila fragt: Wie habt ihr X gefunden?',['Mila fragt','fragt: Wie habt ihr','Wie habt ihr X gefunden?'],2],
+              ['Herr Okafor sagt: Das wird ein toller Artikel.',['Das wird ein toller Artikel.','Herr Okafor sagt','Okafor sagt: Das'],0]],
+       explain:(it)=> `Richtig! Die wörtliche Rede ist: „${it[1][it[2]]}“`},
+  z8: {type:'gaps', letter:'Z', title:'Setz die Anführungszeichen!', quotes:true, edges:true, okText:'Richtig! Die wörtliche Rede steht jetzt in Anführungszeichen.',
+       tip:'Die wörtliche Rede steht in <b>Anführungszeichen</b>.<br>Am Anfang unten: <b>„</b> · Am Ende oben: <b>“</b><br><br><i>Mila sagt: „Ich schreibe einen Artikel.“</i><br><br>Tippe auf die <b>zwei Lücken</b>, in die die Anführungszeichen gehören.',
+       items:[{w:'Mila sagt: Ich schreibe einen Artikel.'.split(' '), ans:[2,6]},
+              {w:'Frau Lamprecht lacht: Ich liebe Rätsel!'.split(' '), ans:[3,6]},
+              {w:'Leon fragt: Darf ich auch mitschreiben?'.split(' '), ans:[2,6]},
+              {w:'Herr Brandt sagt: Das Fenster ist repariert.'.split(' '), ans:[3,7]},
+              {w:'Dr. Berger ruft: Ich bin so stolz auf euch!'.split(' '), ans:[3,9]}]},
+  z9: {type:'cloze', letter:'I', title:'Das Interview mit Frau Kaya', tip:'Tippe auf jede Lücke, bis das richtige Wort dasteht: <b>das</b> oder <b>dass</b>. Dann tippe auf „Prüfen“.<br><br>Ersatzprobe: dieses/welches passt → das.',
+       text:'Frau Kaya erzählt: „Ich war so froh, {dass} die Kasse wieder da ist. {Das} Geld gehört ja dem Tierheim. Zuerst dachte ich, {dass} jemand eingebrochen ist. {Das} Fenster war ja kaputt. Jetzt weiß ich, {dass} alles gut ausgegangen ist. {Das} war vielleicht aufregend!“'},
+  z10: {type:'order', letter:'T', title:'Bau den Satz!', tip:'Bring die Wörter in die richtige Reihenfolge. Denk daran: Vor <b>dass</b> steht ein <b>Komma</b>, und das Verb steht im dass-Satz ganz <b>am Ende</b>.',
+        items:[['Mila','schreibt',',','dass','die Klasse','den Fall','gelöst','hat','.'],['Frau Kaya','ist','froh',',','dass','das Geld','wieder','da','ist','.'],['Herr Okafor','glaubt',',','dass','der Artikel','spannend','wird','.']]},
+  // ---------- Sidequest Frau Kaya ----------
+  sk1: {type:'order', side:true, unit:'Liste', title:'Das Impressum: nach dem Alphabet', tip:'Im <b>Impressum</b> stehen alle, die an der Zeitung mitgearbeitet haben – sortiert nach dem <b>Alphabet</b>.<br><br>Schau auf den ersten Buchstaben. Ist er gleich, schau auf den zweiten:<br><i>Baum, Berg, Blatt</i>',
+        items:[['Berger','Brandt','Fischer','Kaya','Lamprecht','Okafor'],['Mila','Mohammed','Mustafa','Paula','Peter','Pia']]},
+  sk2: {type:'choice', side:true, unit:'Wort', title:'Verlängern hilft!', gap:'_', fillOpt:true, gapShow:'<b style="color:#ff8a4a">_</b>',
+        tip:'Am Wortende klingen <b>d</b> und <b>t</b> gleich – genauso <b>g</b> und <b>k</b> oder <b>b</b> und <b>p</b>.<br><br><b>Verlängere</b> das Wort, dann hörst du es:<br><i>der Hun? → die Hunde → Hund</i><br><i>der Ber? → die Berge → Berg</i>',
+        items:[['der Hun_',['d','t'],0,'Hund','die Hunde'],['das Wor_',['d','t'],1,'Wort','die Wörter'],['der Ta_',['g','k'],0,'Tag','die Tage'],['der Kor_',['b','p'],0,'Korb','die Körbe'],['das Bil_',['d','t'],0,'Bild','die Bilder'],['das Bro_',['d','t'],1,'Brot','die Brote'],['der Wal_',['d','t'],0,'Wald','die Wälder'],['der Zwer_',['g','k'],0,'Zwerg','die Zwerge']],
+        explain:(it)=> `${it[3]} – verlängert: ${it[4]}`},
+  // ---------- Kapitel 3: Der Artikel ----------
+  z11: {type:'gaps', letter:'M', title:'Kommas in Aufzählungen', mark:',', okText:'Richtig!',
+        tip:'Bei einer <b>Aufzählung</b> trennt man die Teile mit einem <b>Komma</b>.<br>Vor <b>und</b> und <b>oder</b> steht <b>kein</b> Komma.<br><br><i>Ich lese Krimis<b>,</b> Comics und Zeitungen.</i><br><br>Tippe auf die Lücken, in die ein Komma gehört.',
+        items:[{w:'Frau Lamprecht liebt Bücher Rätsel und Tee.'.split(' '), ans:[4]},
+               {w:'Mila Leon und Herr Okafor besuchen die Bibliothek.'.split(' '), ans:[1]},
+               {w:'Die Kasse war rot schwer und voller Geld.'.split(' '), ans:[4]},
+               {w:'Frau Lamprecht hat gelesen gelacht und gesummt.'.split(' '), ans:[4]},
+               {w:'In der Bibliothek gibt es Krimis Comics Lexika und Zeitschriften.'.split(' '), ans:[6,7]}]},
+  z12: {type:'choice', letter:'A', title:'Welche Zeitform?', unit:'Satz', ask:'{w}', opts5:['Präsens','Präteritum','Perfekt'],
+        tip:'<b>Präsens</b>: Es passiert jetzt. <i>Mila schreibt.</i><br><b>Präteritum</b>: Es ist vorbei (Bericht). <i>Mila schrieb.</i><br><b>Perfekt</b>: Es ist vorbei (beim Erzählen). <i>Mila hat geschrieben.</i><br><br>Beim Perfekt gibt es immer <b>zwei</b> Teile: hat/ist + Partizip.',
+        items:[['Frau Lamprecht versteckte die Kasse.',1],['Die Klasse hat den Fall gelöst.',2],['Mila schreibt einen Artikel.',0],['Herr Brandt trainierte in der Turnhalle.',1],['Wir haben eine Spur gefunden.',2],['Die Zeitung erscheint am Freitag.',0]],
+        explain:(it)=> `Der Satz steht im ${['Präsens','Präteritum','Perfekt'][it[1]]}.`},
+  z13: {type:'fix', letter:'K', title:'Das Interview mit Frau Lamprecht', tip:'In Milas Notizen zum Interview sind <b>6 Fehler</b>: bei der Groß- und Kleinschreibung und bei das/dass.<br><br>Tippe die <b>falschen</b> Wörter an.',
+        text:'Mila: Warum haben Sie die {kasse|Kasse} versteckt? Frau Lamprecht: Das {fenster|Fenster} war kaputt. Ich hatte Angst, {das|dass} jemand sie {Stiehlt|stiehlt}. Mila: Und warum die Rätsel? Frau Lamprecht: Ich wollte {Wissen|wissen}, ob ihr gute Detektive seid. {Dass|Das} habt ihr bewiesen!'},
+  z14: {type:'suffix', letter:'O', title:'Mach ein Nomen daraus!', tip:'Wörter mit diesen Endungen sind <b>Nomen</b>. Man schreibt sie <b>groß</b>:<br><b>-heit, -keit, -ung, -nis, -schaft</b><br><br><i>frei → die Freiheit · hoffen → die Hoffnung</i>',
+        opts:['heit','keit','ung','nis','schaft'],
+        items:[['spannend','die','Spann','ung'],['ehrlich','die','Ehrlich','keit'],['frei','die','Frei','heit'],['erleben','das','Erleb','nis'],['überraschen','die','Überrasch','ung'],['Freund','die','Freund','schaft']]},
+  z15: {type:'kblist', letter:'M', title:'Noch mehr Merkwörter', tip:'Wieder gilt: <b>Anschauen – verdecken – aus dem Kopf schreiben.</b><br><br>Schau dir besonders die schwierigen Stellen an: Wo steht ein <b>h</b>? Wo ein <b>ie</b>?',
+        items:[['ziemlich','Die Kasse war ___ schwer.'],['wirklich','Mila ist ___ stolz auf ihren Artikel.'],['endlich','Das Geld ist ___ wieder da.'],['natürlich','Frau Lamprecht hat das ___ nicht böse gemeint.']]},
+});
+
+const ztStep = () => ZT_STEPS[S.zt.step] || 'zdone';
+function ztInit(){
+  S.zt = Object.assign({step:0, letters:[], chapter:0, quotes:[]}, S.zt||{});
+  if (!Array.isArray(S.zt.letters)) S.zt.letters=[];
+  if (!Array.isArray(S.zt.quotes)) S.zt.quotes=[];
+  if (!Array.isArray(S.badges)) S.badges = KLASSE ? ['fallx'] : [];
+}
+ztInit();
+function ztTop(label){
+  return `<div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap">
+    <button class="btn" data-a="go" data-v="home" aria-label="Zurück">${ico('back',22)}</button>
+    <span class="tag" style="font-size:13px;background:#a78bfa;color:#14161b;border-color:#a78bfa">SCHÜLERZEITUNG</span>
+    <b class="h" style="font-size:20px">${label}</b></div>`;
+}
+function ztCard(inner, btn){ return `<div class="task" style="max-width:780px">${inner}<div><button class="btn o big" data-a="ztNext">${btn}</button></div></div>`; }
+function talk(svg, name, text){ return `<div class="panel" style="display:flex;gap:16px;align-items:center;flex-wrap:wrap"><div style="width:110px;height:114px;border-radius:12px;overflow:hidden;border:1px solid var(--line);flex-shrink:0">${svg}</div><p style="flex:1;min-width:240px;margin:0;font-size:19px;line-height:1.55"><b>${name}:</b> „${text}“</p></div>`; }
+function quoteCard(svg, text, who){ return `<div class="panel" style="display:flex;gap:16px;align-items:flex-start;flex-wrap:wrap"><div style="width:120px;border-radius:12px;overflow:hidden;border:1px solid var(--line)">${svg}</div><div style="flex:1;min-width:240px;display:flex;flex-direction:column;gap:8px"><span class="tag" style="align-self:flex-start;background:#2a2040;border-color:#a78bfa">ZITAT FÜR DIE ZEITUNG</span><p style="margin:0;font-size:19px;line-height:1.5;font-style:italic">„${text}“</p><span style="font-size:15px;color:var(--muted)">– ${who}</span></div></div>`; }
+const Q_BRANDT = 'Mein Ball hat das Fenster kaputt gemacht. Das tut mir leid. Aber ohne das kaputte Fenster hätte Frau Lamprecht die Kasse nie versteckt!';
+const Q_KAYA = 'Zuerst dachte ich, dass jemand eingebrochen ist. Jetzt bin ich einfach nur froh, dass das Geld beim Tierheim ankommt.';
+const Q_LAMP = 'Ich wollte wissen, ob ihr gute Detektive seid. Das habt ihr bewiesen!';
+
+function vZt(){
+  const st = ztStep(); const C1=CH.Z1.label, C2=CH.Z2.label, C3=CH.Z3.label;
+  if (st==='zintro') return ztTop('Die Schülerzeitung') + ztCard(paper(`
+      <div style="font-family:Georgia,serif;font-size:30px;font-weight:700;letter-spacing:.02em">Linden-Kurier</div><div style="color:#555;font-size:15px;margin-bottom:16px">Die Schülerzeitung der Lindenschule · Redaktion, Raum 104</div>
+      <p style="margin:0 0 10px"><b>An die Klasse 8</b></p>
+      <p style="margin:0 0 10px">Liebe Detektivinnen und Detektive,</p>
+      <p style="margin:0 0 10px">ihr habt <b>Fall X</b> gelöst! Die ganze Schule spricht darüber. Wir möchten auf der Titelseite einen großen Artikel darüber bringen – und dafür brauchen wir euch.</p>
+      <p style="margin:0 0 14px">Kommt in die Redaktion. Mila wartet schon auf euch.</p>
+      <p style="margin:0">Viele Grüße<br><i>Herr Okafor, Leiter der Schülerzeitungs-AG</i></p>`), 'Zur Redaktion');
+  if (st==='zmila') return ztTop(C1) + ztCard(`
+      ${talk(pSvg(MILA),'Mila','Hi, ich bin Mila! Ich schreibe für den Linden-Kurier. Ich habe schon ganz viele Notizen gemacht – aber ich war so aufgeregt, dass überall Fehler drin sind. Helft ihr mir?')}
+      ${talk(pSvg(OKAFOR),'Herr Okafor','Jede Aufgabe bringt euch einen Buchstaben. Am Ende jedes Kapitels ergeben sie ein Lösungswort. Nach drei Kapiteln ist der Artikel fertig.')}`, 'Los geht’s');
+  if (TASKS[st]) { const ch = chapterOf(st); const lbl = ch ? CH[ch].label : (st[1]==='b' ? 'Sidequest: Herr Brandt' : 'Sidequest: Frau Kaya'); return vTask(st, ztTop(lbl)); }
+  if (st==='zword1') return ztTop('Kapitel 1: Das Lösungswort') + vWord('Z1');
+  if (st==='zword2') return ztTop('Kapitel 2: Das Lösungswort') + vWord('Z2');
+  if (st==='zword3') return ztTop('Kapitel 3: Das Lösungswort') + vWord('Z3');
+  if (st==='zend1') return ztTop('Kapitel 1 geschafft!') + ztCard(`
+      <h1 class="h" style="margin:0;font-size:32px">Kapitel 1 geschafft!</h1>
+      <p style="margin:0;font-size:19px;line-height:1.55">Das Lösungswort ist <b>TITEL</b> – und der Titel steht: <i>„Klasse 8 löst Fall X“</i>. Da klopft es an der Tür. Herr Brandt schaut herein.</p>
+      ${talk(P_BRANDT,'Herr Brandt','Ihr macht eine Zeitung? Dann habe ich etwas für euch: den Bericht vom Spiel meiner Jugendmannschaft. Aber ich habe ihn im Präsens geschrieben – und in der Zeitung steht so etwas im Präteritum, oder?')}`, 'Herrn Brandt helfen');
+  if (st==='sbend') return ztTop('Sidequest: Herr Brandt') + ztCard(quoteCard(P_BRANDT, Q_BRANDT, 'Herr Brandt, Hausmeister') + `<span style="font-size:15px;color:var(--muted)">Das Zitat kommt in den Artikel.</span>`, 'Weiter');
+  if (st==='z2intro') return ztTop(C2) + ztCard(`
+      <h1 class="h" style="margin:0;font-size:32px">${C2}</h1>
+      ${talk(pSvg(MILA),'Mila','Jetzt kommen die Interviews! Ich habe alle befragt, die bei Fall X dabei waren. Aber in meinen Notizen fehlen Wörter und Zeichen. Und das und dass verwechsle ich ständig …')}`, 'Los geht’s');
+  if (st==='zend2') return ztTop('Kapitel 2 geschafft!') + ztCard(`
+      <h1 class="h" style="margin:0;font-size:32px">Kapitel 2 geschafft!</h1>
+      <p style="margin:0;font-size:19px;line-height:1.55">Das Lösungswort ist <b>ZITAT</b>. Die Interviews sind fertig! Auf dem Weg aus der Redaktion ruft euch Frau Kaya ins Sekretariat.</p>
+      ${talk(P_KAYA,'Frau Kaya','Gut, dass ihr kommt! Jede Zeitung braucht ein Impressum – eine Liste mit allen, die mitgemacht haben. Und auf meinem Zettel sind ein paar Wörter, bei denen ich unsicher bin …')}`, 'Frau Kaya helfen');
+  if (st==='skend') return ztTop('Sidequest: Frau Kaya') + ztCard(quoteCard(P_KAYA, Q_KAYA, 'Frau Kaya, Sekretärin') + `<span style="font-size:15px;color:var(--muted)">Das Zitat kommt in den Artikel.</span>`, 'Weiter');
+  if (st==='z3intro') return ztTop(C3) + ztCard(`
+      <h1 class="h" style="margin:0;font-size:32px">${C3}</h1>
+      ${talk(pSvg(MILA),'Mila','Fast geschafft! Jetzt fehlt nur noch das wichtigste Interview: mit Frau Lamprecht – der Person hinter X.')}
+      ${talk(P_LAMPRECHT,'Frau Lamprecht','Fragt mich alles, was ihr wissen wollt. Und danach habe ich noch eine Überraschung für euch …')}`, 'Zum Interview');
+  if (st==='zfinal') return ztTop('Die Überraschung') + ztCard(`
+      <h1 class="h" style="margin:0;font-size:32px">Die Überraschung</h1>
+      <div style="display:flex;gap:18px;flex-wrap:wrap;align-items:flex-start"><div style="width:220px;height:209px;border-radius:16px;overflow:hidden;border:1px solid var(--line);flex-shrink:0">${DOG}</div>
+      <div style="flex:1;min-width:260px;display:flex;flex-direction:column;gap:10px;font-size:19px;line-height:1.55">
+        <p style="margin:0">Frau Lamprecht öffnet die Tür. Neben ihr sitzt ein kleiner, brauner Hund und wedelt mit dem Schwanz.</p>
+        <p style="margin:0"><i>„Der kommt aus dem Tierheim. Mit eurem Geld konnte das Tierheim neue Hundehütten kaufen. Als Dankeschön darf er ab jetzt öfter die Schule besuchen. Er braucht nur noch einen Namen.“</i></p>
+        <p style="margin:0">Auf seiner Brust ist ein weißer Fleck. Er sieht genau aus wie ein … <b>KOMMA</b>!</p></div></div>`, 'Zur Titelseite');
+  if (st==='zpaper') return ztTop('Die Titelseite') + `<div class="task" style="max-width:900px">${vPaper()}<div><button class="btn o big" data-a="ztFinish">Mission abschließen</button></div></div>`;
+  // zdone
+  return ztTop('Mission geschafft!') + `<div class="task" style="max-width:780px">
+    <h1 class="h" style="margin:0;font-size:32px">Mission geschafft!</h1>
+    <div style="display:flex;gap:16px;align-items:center;flex-wrap:wrap">${patchSvg('zeitung', true, 110)}<p style="flex:1;min-width:240px;margin:0;font-size:19px;line-height:1.55">Der Artikel ist erschienen – und du hast den Aufnäher <b>Schülerzeitung</b> verdient.</p></div>
+    ${demoStats()}
+    ${tipBox('Noch Zeit? Mach den Satz der Woche, schau in den Shop – oder lies die Titelseite noch einmal.')}
+    <div style="display:flex;gap:12px;flex-wrap:wrap"><button class="btn o big" data-a="go" data-v="satz">Zum Satz der Woche</button><button class="btn big" data-a="ztPaper">Titelseite ansehen</button><button class="btn big" data-a="go" data-v="shop">Zum Shop</button></div></div>`;
+}
+function vPaper(){
+  const me = `<svg viewBox="40 30 320 330" style="width:56px;height:58px;border-radius:8px;background:#e9e4d6" aria-hidden="true">${avatar(avatarObj())}</svg>`;
+  return `<div class="paperdoc" style="padding:22px 26px;font-family:Georgia,'Times New Roman',serif">
+    <div style="display:flex;justify-content:space-between;align-items:flex-end;border-bottom:3px double #1b1b1f;padding-bottom:6px;flex-wrap:wrap;gap:6px"><span style="font-size:40px;font-weight:700;letter-spacing:.02em">Linden-Kurier</span><span style="font-size:14px">Die Schülerzeitung der Lindenschule · Dezember</span></div>
+    <h1 style="margin:14px 0 4px;font-size:36px;line-height:1.15">Klasse 8 löst Fall X</h1>
+    <div style="font-size:19px;font-style:italic;margin-bottom:12px">Die Spendenkasse ist zurück – mit 100 Euro mehr darin</div>
+    <div style="display:flex;gap:20px;flex-wrap:wrap;align-items:flex-start">
+      <div style="flex:1;min-width:280px;font-size:17px;line-height:1.55;display:flex;flex-direction:column;gap:10px">
+        <p style="margin:0">Vor zwei Wochen war die rote Spendenkasse plötzlich verschwunden. Darin lagen 1.240 Euro vom Weihnachtsbasar. Die Klasse 8 übernahm den Fall. Sie fand Spuren, befragte Verdächtige und knackte am Ende den Tresor von X.</p>
+        <p style="margin:0">Die Lösung überraschte alle: X war Frau Lamprecht, die Bibliothekarin. Nach dem kaputten Fenster stand die Kasse ungesichert im Sekretariat. Deshalb versteckte Frau Lamprecht sie im dicksten Wörterbuch der Bibliothek.</p>
+        <p style="margin:0">Frau Lamprecht sagte: „${Q_LAMP}“</p>
+        <p style="margin:0">Frau Kaya meinte: „${Q_KAYA}“</p>
+        <p style="margin:0">Herr Brandt gab zu: „${Q_BRANDT}“</p>
+      </div>
+      <div style="width:240px;display:flex;flex-direction:column;gap:6px"><div style="height:228px;border:2px solid #1b1b1f;overflow:hidden">${DOG}</div><span style="font-size:13px;font-style:italic">Komma, der neue Schulhund aus dem Tierheim. Foto: Herr Okafor</span>
+        <div style="border:2px solid #1b1b1f;padding:10px 12px;margin-top:8px;font-family:Inter,sans-serif"><b style="font-size:14px">SPENDE FÜR DAS TIERHEIM</b><div style="font-size:28px;font-weight:800">1.340 €</div><span style="font-size:13px">1.240 € vom Basar + 100 € von Frau Lamprecht</span></div></div>
+    </div>
+    <div style="border-top:1px solid #1b1b1f;margin-top:14px;padding-top:10px;display:flex;gap:12px;align-items:center;font-family:Inter,sans-serif;font-size:14px">${me}<span><b>Mitarbeit an dieser Ausgabe:</b> Player #1 (Klasse 8) · Text: Mila · Redaktion: Herr Okafor</span></div>
+  </div>`;
+}
+function ztEvent(a, v){
+  if (a==='ztNext') {
+    const st = ztStep();
+    if (st==='zword1' && S.zt.chapter<1) { S.zt.chapter=1; reward(20, 30); }
+    if (st==='zword2' && S.zt.chapter<2) { S.zt.chapter=2; reward(20, 30); if (S.house<2) { S.house=2; save(); setTimeout(()=>modal(`<h2 class="h">Level up!</h2><div style="display:flex;justify-content:center">${HUT.replace('class="house-svg"','class="house-svg" style="width:320px;margin:0"')}</div><p>Aus deinem Zelt ist eine <b>Holzhütte</b> geworden.</p><button class="btn o big" data-a="closeModal">Weiter</button>`),500); } }
+    if (st==='zword3' && S.zt.chapter<3) { S.zt.chapter=3; reward(20, 30); }
+    if (st==='sbend' && !S.zt.quotes.includes('brandt')) { S.zt.quotes.push('brandt'); reward(10, 20); }
+    if (st==='skend' && !S.zt.quotes.includes('kaya')) { S.zt.quotes.push('kaya'); reward(10, 20); }
+    S.zt.step++; save(); ui={}; render(); scrollTopMain(); return true;
+  }
+  if (a==='ztFinish') {
+    if (!S.badges.includes('zeitung')) { S.badges.push('zeitung'); reward(30, 50); }
+    S.zt.step = ZT_STEPS.indexOf('zdone'); save(); ui={}; render(); scrollTopMain();
+    modal(`<h2 class="h">Neues Abzeichen!</h2><div style="display:flex;justify-content:center">${patchSvg('zeitung', true, 150)}</div><p style="text-align:center">Aufnäher <b>Schülerzeitung</b></p><button class="btn o big" data-a="closeModal">Weiter</button>`);
+    return true;
+  }
+  if (a==='ztPaper') { modal(`<div style="max-height:70vh;overflow:auto">${vPaper()}</div><button class="btn o big" data-a="closeModal">Schließen</button>`); return true; }
+  return false;
+}
+function vFxSolved(){
+  return `<div class="page">
+    <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap"><button class="btn" data-a="go" data-v="missions" aria-label="Zurück">${ico('back',22)}</button><span class="tag" style="font-size:13px;background:var(--orange);color:#14161b;border-color:var(--orange)">FALL X</span><b class="h" style="font-size:20px">Gelöst!</b></div>
+    <div style="display:flex;gap:18px;align-items:center;flex-wrap:wrap">${patchSvg('fallx', true, 120)}<p class="lead" style="flex:1;min-width:260px">Diesen Fall habt ihr im Unterricht gelöst. Dafür bekommst du den Aufnäher <b>Fall X gelöst</b>.</p></div>
+    ${paper(`<p style="margin:0 0 8px"><b>Die Auflösung</b></p><p style="margin:0 0 8px">X war <b>Frau Lamprecht</b>, die Bibliothekarin. Nach dem kaputten Fenster stand die Kasse ungesichert im Sekretariat. Also versteckte sie die Kasse in der Bibliothek: Regal 8, im dicksten Wörterbuch.</p><p style="margin:0">Sie legte sogar 100 € für das Tierheim dazu.</p>`)}
+    <div><button class="btn o big" data-a="go" data-v="zeitung">Weiter zur Schülerzeitung</button></div></div>`;
+}
+function badgeRow(){
+  return `<div class="panel" style="display:flex;flex-direction:column;gap:12px"><b class="h" style="font-size:20px">Deine Abzeichen</b>
+    <div style="display:flex;gap:18px;flex-wrap:wrap">${BADGES.map(b=>{ const got=S.badges.includes(b.k); return `<div style="display:flex;flex-direction:column;align-items:center;gap:6px;width:120px;text-align:center">${patchSvg(b.k, got, 84)}<span style="font-size:14px;${got?'':'color:var(--muted)'}">${b.name}</span></div>`; }).join('')}</div></div>`;
+}
+
 
 // ---------- render ----------
 function render(){
   let body = '';
   if (screen==='home') body=vHome(); else if (screen==='shop') body=vShop(); else if (screen==='avatar') body=vAvatar();
-  else if (screen==='missions') body=vMissions(); else if (screen==='fallx') body=vFx(); else if (screen==='pinn') body=vPinn(); else if (screen==='satz') body=vSw();
+  else if (screen==='missions') body=vMissions(); else if (screen==='fallx') body=KLASSE?vFxSolved():vFx(); else if (screen==='zeitung') body=vZt(); else if (screen==='pinn') body=vPinn(); else if (screen==='satz') body=vSw();
   else if (screen==='training') body=vTraining(); else if (screen==='city') body=vCity(); else if (screen==='warm') body=vWarm();
   const showNav = !(screen==='warm' || (screen==='avatar' && S.tut===2));
   document.getElementById('app').innerHTML = header() + `<main id="main">${body}</main>` + (showNav?nav():'');
@@ -1188,6 +1491,7 @@ document.addEventListener('click', e => {
   const b = e.target.closest('[data-a]'); if (!b) return;
   const a = b.dataset.a, v = b.dataset.v;
   if (fxEvent(a, v, b)) return;
+  if (ztEvent(a, v)) return;
   if (a==='go') { if (S.tut<8 && S.tut!==6) { toast('Erst das Tutorial beenden'); return; } if (S.tut===6 && v!=='shop') { toast('Kauf dir etwas oder tippe auf „Jetzt nicht“'); return; } go(v); }
   else if (a==='tut') { if (S.tut===6) { S.tut=7; save(); go('home'); return; } if (S.tut===7) { S.tut=8; save(); go('home'); return; } advanceTut(); }
   else if (a==='closeModal') closeModal();
@@ -1221,13 +1525,13 @@ document.addEventListener('click', e => {
       <button class="btn big" data-a="sound">Ton: ${S.sound?'an':'aus'}</button>
       <button class="btn big" data-a="logout">Abmelden</button>
       <button class="btn big" data-a="closeModal">Schließen</button>
-      <button data-a="resetAsk" style="border:none;background:none;color:var(--muted);font-size:13px;text-decoration:underline;cursor:pointer;align-self:center">Demo zurücksetzen</button>`);
+      ${KLASSE?'<button class="btn big" data-a="resetAsk">Neu starten (für die nächste Person)</button>':'<button data-a="resetAsk" style="border:none;background:none;color:var(--muted);font-size:13px;text-decoration:underline;cursor:pointer;align-self:center">Demo zurücksetzen</button>'}`);
   }
   else if (a==='goAvatar') { closeModal(); go('avatar'); }
   else if (a==='sound') { S.sound=!S.sound; save(); closeModal(); toast(S.sound?'Ton ist an':'Ton ist aus'); if(S.sound) sGood(); render(); }
   else if (a==='logout') { closeModal(); toast('Abmelden gibt es erst in der Version mit Login'); }
-  else if (a==='resetAsk') modal(`<h2 class="h">Demo zurücksetzen?</h2><p>Alles wird gelöscht: Avatar, Münzen, Käufe und Fortschritt. Die nächste Person startet mit dem Tutorial.</p><div style="display:flex;gap:12px"><button class="btn o big" data-a="reset">Zurücksetzen</button><button class="btn big" data-a="closeModal">Abbrechen</button></div>`);
-  else if (a==='reset') { S=fresh(); fxInit(); save(); closeModal(); screen='home'; render(); tutorialModal(); }
+  else if (a==='resetAsk') modal(`<h2 class="h">${KLASSE?'Neu starten?':'Demo zurücksetzen?'}</h2><p>Alles wird gelöscht: Avatar, Münzen, Käufe und Fortschritt. Die nächste Person startet mit dem Tutorial.</p><div style="display:flex;gap:12px"><button class="btn o big" data-a="reset">${KLASSE?'Neu starten':'Zurücksetzen'}</button><button class="btn big" data-a="closeModal">Abbrechen</button></div>`);
+  else if (a==='reset') { S=fresh(); fxInit(); ztInit(); save(); closeModal(); screen='home'; render(); tutorialModal(); }
 });
 
 // ---------- start ----------
