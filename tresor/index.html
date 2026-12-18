@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Fall X – Der Tresor</title>
+<style>
+  :root { --bg:#15181f; --panel:#232a36; --steel:#3a4250; --steel2:#4b5566; --gold:#e0a526; --red:#c8102e; --green:#2e8b57; --paper:#fbf8f1; --text:#eef1f5; --muted:#aeb6c2; }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text); font-family: Arial, Helvetica, sans-serif; overflow: hidden; }
+  body { display: flex; flex-direction: column; align-items: center; justify-content: center; user-select: none; -webkit-user-select: none; }
+  .mono { font-family: "Courier New", Courier, monospace; }
+  header { position: absolute; top: 2.5vh; left: 0; right: 0; text-align: center; }
+  header .stamp { display: inline-block; border: 3px solid var(--red); color: var(--red); padding: .2em .8em; transform: rotate(-3deg); font-weight: bold; letter-spacing: .1em; font-size: clamp(12px, 1.6vw, 20px); }
+  header h1 { margin: .4em 0 0; font-size: clamp(28px, 5vw, 64px); letter-spacing: .05em; }
+  #mute { position: absolute; top: 2vh; right: 2vw; background: none; border: 2px solid var(--steel2); color: var(--muted); border-radius: 8px; padding: 6px 12px; font-size: 16px; cursor: pointer; }
+
+  /* safe */
+  #safe { position: relative; width: min(86vw, 900px); height: min(56vh, 520px); margin-top: 8vh; perspective: 1600px; }
+  .interior { position: absolute; inset: 0; border-radius: 26px; background: radial-gradient(ellipse at center, #3b2f1a 0%, #120f0a 75%); border: 10px solid #0f1115; display: flex; align-items: center; justify-content: center; overflow: hidden; }
+  .door { position: absolute; inset: 0; border-radius: 26px; background: linear-gradient(145deg, #4b5566, #303744); border: 10px solid #0f1115; box-shadow: 0 25px 60px rgba(0,0,0,.6), inset 0 0 0 6px #5d6879; transform-origin: left center; transition: transform 2.4s cubic-bezier(.6,.05,.25,1); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2.2vh; }
+  .door.open { transform: rotateY(-108deg); }
+  .bolt { position: absolute; right: -14px; width: 26px; height: 14%; background: #c9ced6; border-radius: 6px; transition: right .6s; }
+  .bolt.b1 { top: 18%; } .bolt.b2 { top: 43%; } .bolt.b3 { top: 68%; }
+  .door.unlocked .bolt { right: 18px; }
+  .rivet { position: absolute; width: 14px; height: 14px; border-radius: 50%; background: #707b8c; box-shadow: inset -2px -2px 3px rgba(0,0,0,.5); }
+
+  .locks { display: flex; gap: 3vw; align-items: stretch; }
+  .lock { background: #1b2029; border-radius: 18px; padding: 1.4vh 1.6vw 1.8vh; border: 4px solid #0f1115; text-align: center; min-width: 22vw; transition: border-color .4s, box-shadow .4s, opacity .4s; }
+  .lock h2 { margin: 0 0 1vh; font-size: clamp(13px, 1.5vw, 20px); color: var(--muted); letter-spacing: .08em; }
+  .lock.active { border-color: var(--gold); box-shadow: 0 0 30px rgba(224,165,38,.35); }
+  .lock.done { border-color: var(--green); box-shadow: 0 0 30px rgba(46,139,87,.45); }
+  .lock.waiting { opacity: .45; }
+  .dials { display: flex; gap: 1vw; justify-content: center; }
+  .dial { display: flex; flex-direction: column; align-items: center; }
+  .dial button { background: none; border: none; color: var(--gold); font-size: clamp(22px, 3vw, 40px); line-height: 1; padding: .2em .4em; cursor: pointer; }
+  .dial button:disabled { color: #555c68; cursor: default; }
+  .face { width: clamp(52px, 7vw, 96px); height: clamp(64px, 9vw, 120px); background: #0d0f13; border: 3px solid var(--steel2); border-radius: 10px; display: flex; align-items: center; justify-content: center; font-size: clamp(36px, 5.5vw, 80px); font-weight: bold; color: var(--text); font-family: "Courier New", Courier, monospace; transition: border-color .2s; }
+  .dial.sel .face { border-color: var(--gold); }
+  .lock.done .face { color: #8fe3b0; border-color: var(--green); }
+  .go { margin-top: 1.4vh; background: var(--red); color: #fff; border: none; border-radius: 10px; font-size: clamp(16px, 1.8vw, 24px); font-weight: bold; padding: .55em 1.4em; cursor: pointer; letter-spacing: .05em; }
+  .go:disabled { background: #555c68; cursor: default; }
+  .shake { animation: shake .5s; }
+  @keyframes shake { 0%,100% { transform: translateX(0) } 20%,60% { transform: translateX(-14px) } 40%,80% { transform: translateX(14px) } }
+
+  #msg { min-height: 2.4em; margin-top: 3vh; font-size: clamp(16px, 2vw, 28px); text-align: center; font-weight: bold; transition: color .3s; padding: 0 4vw; }
+  #msg.bad { color: #ff6b7d; } #msg.good { color: #8fe3b0; } #msg.info { color: var(--muted); font-weight: normal; }
+
+  /* letter */
+  #overlay { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; pointer-events: none; z-index: 5; padding-top: 8vh; }
+  .letter { max-height: 86vh; width: min(72vw, 720px); padding-bottom: 7vh !important; background: var(--paper); color: #15181f; border-radius: 4px; padding: 3vh 3vw; transform: rotate(-1.2deg) scale(.6); opacity: 0; transition: transform 1.2s ease-out 1.6s, opacity 1.2s ease-out 1.6s; box-shadow: 0 20px 50px rgba(0,0,0,.6); font-family: "Courier New", Courier, monospace; font-size: clamp(14px, 1.9vw, 25px); line-height: 1.4; pointer-events: none; position: relative; }
+  .letter.show { transform: rotate(-1.2deg) scale(1); opacity: 1; }
+  .letter .line { opacity: 0; transition: opacity .6s; margin: 0 0 .35em; }
+  .letter .line.on { opacity: 1; }
+  .letter .hl { color: var(--red); font-weight: bold; }
+  .letter .sig { position: absolute; right: 4%; bottom: 0; font-size: clamp(48px, 7vw, 100px); line-height: 1; font-weight: bold; color: var(--green); opacity: 0; transition: opacity 1s; }
+  .letter .sig.on { opacity: 1; }
+  #again { position: absolute; bottom: 2vh; left: 2vw; background: none; border: none; color: #3b4250; font-size: 14px; cursor: pointer; }
+  .spark { position: absolute; width: 6px; height: 6px; border-radius: 50%; background: var(--gold); pointer-events: none; }
+</style>
+</head>
+<body>
+<header>
+  <div class="stamp mono">STRENG VERTRAULICH</div>
+  <h1 class="mono">DER TRESOR VON X</h1>
+</header>
+<button id="mute" title="Ton an/aus">🔊 Ton</button>
+
+<div id="safe">
+  <div class="interior"></div>
+  <div class="door" id="door">
+    <div class="bolt b1"></div><div class="bolt b2"></div><div class="bolt b3"></div>
+    <div class="rivet" style="top:16px;left:16px"></div><div class="rivet" style="top:16px;right:16px"></div><div class="rivet" style="bottom:16px;left:16px"></div><div class="rivet" style="bottom:16px;right:16px"></div>
+    <div class="locks">
+      <div class="lock active" id="lockA">
+        <h2 class="mono">SCHLOSS 1 · ZAHLEN</h2>
+        <div class="dials" data-set="digits"></div>
+        <button class="go" data-lock="A">Öffnen</button>
+      </div>
+      <div class="lock waiting" id="lockB">
+        <h2 class="mono">SCHLOSS 2 · BUCHSTABEN</h2>
+        <div class="dials" data-set="letters"></div>
+        <button class="go" data-lock="B" disabled>Öffnen</button>
+      </div>
+    </div>
+  </div>
+</div>
+<div id="overlay"><div class="letter" id="letter"><div id="lines"></div><div class="sig" id="sig">X</div></div></div>
+<div id="msg" class="info">Stellt den Code mit den Pfeilen ein – oder tippt ihn auf der Tastatur.</div>
+<button id="again">neu starten</button>
+
+<script>
+(function () {
+  const SETS = { digits: '0123456789', letters: 'ABCDEFGHIJKLMNOPQRSTUVWXYZ' };
+  const HASH = { A: 'c517af5e', B: 'af147fa2' };
+  const SECRET = 'eV9SJTB0cVNDIj4gXEBSaykTWfWLJD4jQFhEJD11FX9fNXU8VFRDZzgxXFhSKXUAR1NEKCd0UlNcKTQ3XkIZOxE9UBZ8JiYnUBZeNCF0XFgXFDw3XVNFLzA9QRbVx8Z0QFhTZzAnFUVeKTF0RllQJid0BAYHZ7fWmRZaIj0mFVJWNTw6G0p+Lyd0U19ZIzAgFUVeInU9WxZTIid0ZlVfMjk2XFRbLjogXVNcfXUGUFFWK3VsGRZeKnUwXFVcNCExWxZghOMmQVNFJSA3XRhLEjswFUFSNXU9Vl4XJTw6ChZ+JD10V19ZZxMmVEMXCzQ5RURSJD0gGRZSMicxFXReJTk9WkJfIj41R19ZaSkVWBZxNTA9QVdQJjcxW1IXIDw6UhZTJiZ0c1NZNCExRxZcJiUhQUIXpdXHFX5SNSc6FXRFJjswQUUXASCXqlRWKzl6SXJeInUfVEVEInUnQVdZI3UhW1FSNDw3XVNFM3U9WBZkIj4mUEJWNTw1QRgXBjknWhZfJjcxFV9UL3UnXFMXKjwgUlNZKDg5UFgXMjswFUBSNSYgUFVcM3sofFVfZyI7WVpDInUjXEVEIjt4FVlVZzw8RxZQMiExFXJSMzA/QV9BInUnUF9TaXUQVEUXNDA9URZeLyd1SXJeInVlBQYXpdf4FVpSIDB0XFVfZzOXiUQXIzQnFWJeIic8UF9aZzE1T0MZOxE1W11Sa3UwVEVEZzw8RxZTIjt0c1dbK3UzUFr08SYgFV5WJSF017akZzE1RhZjLjAmXVNeKnUyR1NCM3UnXFVfZyc9UEVeIHQ=';
+  const fnv = (s) => { let h = 0x811c9dc5; for (const c of s) { h ^= c.charCodeAt(0); h = Math.imul(h, 0x01000193) >>> 0; } return h.toString(16); };
+  const state = { A: [0, 0, 0], B: [0, 0, 0], active: 'A', solved: { A: '', B: '' }, sel: 0, sound: true };
+
+  // ---------- sound ----------
+  let ac = null;
+  const tone = (f, d, type = 'sine', v = 0.15, delay = 0) => {
+    if (!state.sound) return;
+    try {
+      ac = ac || new (window.AudioContext || window.webkitAudioContext)();
+      const o = ac.createOscillator(), g = ac.createGain();
+      o.type = type; o.frequency.value = f; o.connect(g); g.connect(ac.destination);
+      const t = ac.currentTime + delay; g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(0.0001, t + d);
+      o.start(t); o.stop(t + d + 0.05);
+    } catch (e) {}
+  };
+  const click = () => tone(1800, 0.05, 'square', 0.05);
+  const wrong = () => { tone(140, 0.35, 'sawtooth', 0.12); tone(110, 0.4, 'sawtooth', 0.12, 0.18); };
+  const right = () => { tone(660, 0.15, 'triangle', 0.15); tone(990, 0.3, 'triangle', 0.15, 0.12); };
+  const fanfare = () => [523, 659, 784, 1047].forEach((f, i) => tone(f, 0.6, 'triangle', 0.14, i * 0.16));
+
+  // ---------- build dials ----------
+  document.querySelectorAll('.lock').forEach((lockEl) => {
+    const key = lockEl.id === 'lockA' ? 'A' : 'B';
+    const wrap = lockEl.querySelector('.dials'); const set = SETS[wrap.dataset.set];
+    for (let i = 0; i < 3; i++) {
+      const d = document.createElement('div'); d.className = 'dial'; d.dataset.i = i;
+      d.innerHTML = '<button aria-label="hoch">▲</button><div class="face">' + set[0] + '</div><button aria-label="runter">▼</button>';
+      const [up, , down] = d.children;
+      up.onclick = () => turn(key, i, -1); down.onclick = () => turn(key, i, +1);
+      d.querySelector('.face').onclick = () => { if (state.active === key) { state.sel = i; render(); } };
+      let sy = null; d.addEventListener('touchstart', (e) => { sy = e.touches[0].clientY; }, { passive: true });
+      d.addEventListener('touchend', (e) => { if (sy === null) return; const dy = e.changedTouches[0].clientY - sy; if (Math.abs(dy) > 25) turn(key, i, dy > 0 ? 1 : -1); sy = null; });
+      wrap.appendChild(d);
+    }
+    lockEl.querySelector('.go').onclick = () => check(key);
+  });
+
+  function setOf(key) { return key === 'A' ? SETS.digits : SETS.letters; }
+  function turn(key, i, dir) {
+    if (state.active !== key) return;
+    const n = setOf(key).length; state[key][i] = (state[key][i] + dir + n) % n; state.sel = i; click(); render();
+  }
+  function render() {
+    ['A', 'B'].forEach((key) => {
+      const el = document.getElementById('lock' + key); const set = setOf(key);
+      el.querySelectorAll('.dial').forEach((d, i) => {
+        d.querySelector('.face').textContent = set[state[key][i]];
+        d.classList.toggle('sel', state.active === key && state.sel === i);
+        d.querySelectorAll('button').forEach((b) => (b.disabled = state.active !== key));
+      });
+      el.querySelector('.go').disabled = state.active !== key;
+      el.classList.toggle('active', state.active === key);
+      el.classList.toggle('waiting', state.active !== key && !state.solved[key]);
+      el.classList.toggle('done', !!state.solved[key]);
+    });
+  }
+  const msg = (t, cls) => { const m = document.getElementById('msg'); m.textContent = t; m.className = cls; };
+
+  function check(key) {
+    const set = setOf(key); const code = state[key].map((v) => set[v]).join('');
+    const el = document.getElementById('lock' + key);
+    if (fnv('fallx:' + code) === HASH[key]) {
+      state.solved[key] = code; right();
+      if (key === 'A') { state.active = 'B'; state.sel = 0; msg('Klick! Das Zahlenschloss ist offen. Jetzt das Buchstabenschloss!', 'good'); }
+      else { state.active = null; msg('Klick! Beide Schlösser sind offen …', 'good'); setTimeout(openSafe, 900); }
+      render();
+    } else {
+      wrong(); el.classList.remove('shake'); void el.offsetWidth; el.classList.add('shake');
+      msg(key === 'A' ? 'Falsch! Die Spur ist kalt … Prüft eure Zahlen aus Woche 1.' : 'Falsch! Prüft eure Buchstaben aus Woche 2.', 'bad');
+    }
+  }
+
+  function decode() {
+    const k = state.solved.A + state.solved.B; const bin = atob(SECRET); const bytes = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i) ^ k.charCodeAt(i % k.length);
+    return new TextDecoder('utf-8').decode(bytes).split('|');
+  }
+  function sparks() {
+    const safe = document.getElementById('safe');
+    for (let i = 0; i < 40; i++) {
+      const s = document.createElement('div'); s.className = 'spark';
+      const x = 50 + (Math.random() - 0.5) * 20, y = 50 + (Math.random() - 0.5) * 20;
+      s.style.left = x + '%'; s.style.top = y + '%'; safe.appendChild(s);
+      const dx = (Math.random() - 0.5) * 900, dy = (Math.random() - 0.7) * 600;
+      s.animate([{ transform: 'translate(0,0)', opacity: 1 }, { transform: 'translate(' + dx + 'px,' + dy + 'px)', opacity: 0 }], { duration: 1600 + Math.random() * 900, easing: 'cubic-bezier(.2,.7,.3,1)', fill: 'forwards' });
+      setTimeout(() => s.remove(), 2600);
+    }
+  }
+  function openSafe() {
+    const lines = decode(); const box = document.getElementById('lines'); box.innerHTML = '';
+    lines.forEach((t, i) => { const p = document.createElement('p'); p.className = 'line' + (/Regal 8|Frau Lamprecht|Tierheim freut/.test(t) ? ' hl' : ''); p.textContent = t; box.appendChild(p); });
+    const door = document.getElementById('door');
+    door.classList.add('unlocked'); tone(220, 0.4, 'square', 0.06);
+    setTimeout(() => { door.classList.add('open'); fanfare(); sparks(); document.getElementById('letter').classList.add('show'); msg('Der Tresor ist offen!', 'good'); }, 700);
+    lines.forEach((_, i) => setTimeout(() => box.children[i].classList.add('on'), 3200 + i * 1100));
+    setTimeout(() => document.getElementById('sig').classList.add('on'), 3200 + lines.length * 1100 + 400);
+  }
+
+  // keyboard
+  document.addEventListener('keydown', (e) => {
+    const key = state.active; if (!key) return;
+    const set = setOf(key); const ch = e.key.toUpperCase();
+    if (set.includes(ch) && ch.length === 1) { state[key][state.sel] = set.indexOf(ch); state.sel = Math.min(2, state.sel + 1); click(); render(); }
+    else if (e.key === 'ArrowUp') turn(key, state.sel, -1);
+    else if (e.key === 'ArrowDown') turn(key, state.sel, 1);
+    else if (e.key === 'ArrowLeft') { state.sel = Math.max(0, state.sel - 1); render(); }
+    else if (e.key === 'ArrowRight') { state.sel = Math.min(2, state.sel + 1); render(); }
+    else if (e.key === 'Backspace') { state.sel = Math.max(0, state.sel - 1); render(); }
+    else if (e.key === 'Enter') check(key);
+  });
+  document.getElementById('mute').onclick = (e) => { state.sound = !state.sound; e.target.textContent = state.sound ? '🔊 Ton' : '🔇 Ton'; };
+  document.getElementById('again').onclick = () => location.reload();
+  render();
+})();
+</script>
+</body>
+</html>
