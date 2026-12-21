@@ -108,6 +108,8 @@ aside.today h2{margin:0;font-size:15px;font-weight:700;letter-spacing:.14em;colo
 .tok.sel{background:var(--selbg);border-color:var(--orange);color:#ffd2b8}
 .tok.ok{background:var(--okbg);border-color:#4caf50;color:#d4ffc4}
 .tok.bad{background:var(--badbg);border-color:#ff5a5f}
+.tok.hint{outline:3px dashed #ffc83d;outline-offset:3px;animation:hintp 1.2s infinite}
+@keyframes hintp{50%{outline-color:transparent}}
 .tok.punct{border-color:transparent;background:none;padding:10px 0;cursor:default}
 .fb{min-height:30px;font-size:18px;font-weight:700}
 .shake{animation:shake .4s}
@@ -804,7 +806,7 @@ function vTask(k, header){
   let body = '';
   const sel = ui.sel||[];
   if (T.type==='tapset') {
-    body = `<div class="sentence" id="sent" style="font-size:24px">${T.words.map((w,i)=>`<button class="tok ${sel.includes(i)?'sel':''} ${ui.done&&T.ok.includes(w)?'ok':''}" data-a="ttok" data-v="${i}">${w}</button>`).join('')}</div>
+    body = `<div class="sentence" id="sent" style="font-size:24px">${T.words.map((w,i)=>`<button class="tok ${sel.includes(i)?'sel':''} ${ui.done&&T.ok.includes(w)?'ok':''} ${!ui.done&&ui.hintI===i?'hint':''}" data-a="ttok" data-v="${i}">${w}</button>`).join('')}</div>
       <div style="font-size:15px;color:var(--muted)">Markiert: ${sel.length}</div>`;
   } else if (T.type==='choice') {
     const i = ui.i||0, it = T.items[i];
@@ -827,7 +829,7 @@ function vTask(k, header){
       ${ui.done?'':`<div style="display:flex;gap:12px;flex-wrap:wrap">${T.opts.map(o=>`<button class="btn big" style="font-size:22px" data-a="tsuf" data-v="${o}">-${o}</button>`).join('')}</div>`}`;
   } else if (T.type==='fix' || T.type==='capall') {
     const toks = fixTokens(T);
-    body = `<div class="sentence" id="sent" style="font-size:22px;gap:8px;line-height:1.3">${toks.map((t,i)=>`<button class="tok ${sel.includes(i)?'sel':''} ${ui.done&&t.err?'ok':''}" style="padding:6px 10px" data-a="ttok" data-v="${i}">${ui.done&&t.err?t.right:t.show}</button>`).join('')}</div>
+    body = `<div class="sentence" id="sent" style="font-size:22px;gap:8px;line-height:1.3">${toks.map((t,i)=>`<button class="tok ${sel.includes(i)?'sel':''} ${ui.done&&t.err?'ok':''} ${!ui.done&&ui.hintI===i?'hint':''}" style="padding:6px 10px" data-a="ttok" data-v="${i}">${ui.done&&t.err?t.right:t.show}</button>`).join('')}</div>
       <div style="font-size:15px;color:var(--muted)">Markiert: ${sel.length}</div>`;
   } else if (T.type==='comma') {
     const i = ui.i||0; const words = T.items[i].split(' '); const ci = words.indexOf('dass')-1;
@@ -900,6 +902,7 @@ function vTask(k, header){
   let btn = '';
   if (T.type==='order' && !ui.done && ui.phase!=='kb') btn = `<button class="btn big" data-a="oundo" ${(ui.ans||[]).length?'':'disabled'}>↩ Rückgängig</button> <button class="btn big" data-a="oclear" ${(ui.ans||[]).length>1?'':'disabled'}>Alles löschen</button> <button class="btn o big" data-a="ocheck" ${(ui.ans||[]).length===(T.umstell?T.tiles:T.items[ui.i||0]).length?'':'disabled'}>Prüfen</button>`;
   else if (ui.done || ui.doneKb) btn = `<button class="btn o big" data-a="tnext">${lastItem ? 'Fertig' : 'Nächstes'}</button>`;
+  else if (multi && ['tapset','fix','capall'].includes(T.type)) btn = `<button class="btn big" data-a="thint">Hilfe</button> <button class="btn o big" data-a="tcheck" ${(ui.sel||[]).length?'':'disabled'}>Prüfen</button>`;
   else if (multi) btn = `<button class="btn o big" data-a="tcheck" ${(T.type==='split'||T.type==='cloze'||(ui.sel||[]).length)?'':'disabled'}>Prüfen</button>`;
   else if (T.type==='gaps') btn = `<button class="btn o big" data-a="tgcheck" ${(ui.gsel||[]).length?'':'disabled'}>Prüfen</button>`;
   else if (T.type==='kblist' && !ui.phase) btn = `<button class="btn o big" data-a="tkbcover">Verdecken und schreiben</button>`;
@@ -941,12 +944,30 @@ function taskCheckMulti(){
   const sel = (ui.sel||[]);
   const okIdx = T.type==='tapset' ? T.words.map((w,i)=>T.ok.includes(w)?i:-1).filter(i=>i>=0) : fixTokens(T).map((t,i)=>t.err?i:-1).filter(i=>i>=0);
   const wrong = sel.filter(i=>!okIdx.includes(i)).length, missing = okIdx.filter(i=>!sel.includes(i)).length;
-  if (!wrong && !missing) { ui.done=true; ui.pts = itemPts(ui.tries) * Math.min(okIdx.length, 6); ui.fb='<span style="color:#9cf06a">Alles richtig!</span>'; sGood(); render(); return; }
+  if (!wrong && !missing) { ui.done=true; ui.pts = Math.max(0, itemPts(ui.tries) * Math.min(okIdx.length, 6) - 2*(ui.hints||0)); ui.fb='<span style="color:#9cf06a">Alles richtig!</span>'; sGood(); render(); return; }
   sBad();
   ui.fb = wrong && missing ? `Fast! ${wrong===1?'Ein markiertes Wort ist':wrong+' markierte Wörter sind'} falsch, und es ${missing===1?'fehlt noch eines':'fehlen noch '+missing}.`
         : wrong ? `Fast! ${wrong===1?'Ein markiertes Wort passt':wrong+' markierte Wörter passen'} nicht. Tippe ${wrong===1?'es':'sie'} nochmal an, um die Markierung zu entfernen.`
         : `Gut! Es ${missing===1?'fehlt nur noch eins':'fehlen noch '+missing}.`;
   render(); shakeSent();
+}
+function taskHint(){
+  const T = TASKS[ui.k]; if (ui.done) return; const sel = ui.sel||[];
+  const isTap = T.type==='tapset', toks = isTap ? null : fixTokens(T);
+  const okIdx = isTap ? T.words.map((w,i)=>T.ok.includes(w)?i:-1).filter(i=>i>=0) : toks.map((t,i)=>t.err?i:-1).filter(i=>i>=0);
+  const word = i => isTap ? T.words[i] : toks[i].show;
+  ui.hints = (ui.hints||0)+1;
+  const wrongSel = sel.filter(i=>!okIdx.includes(i));
+  if (wrongSel.length) { ui.hintI = wrongSel[0]; ui.fb = `<span style="color:#ffc83d">Hilfe:</span> „${word(ui.hintI)}“ ist richtig so. Tippe es an, um die Markierung zu entfernen.`; render(); return; }
+  const miss = okIdx.filter(i=>!sel.includes(i));
+  if (!miss.length) { ui.hintI = null; ui.fb = '<span style="color:#ffc83d">Hilfe:</span> Du hast alles gefunden. Tippe auf „Prüfen“.'; render(); return; }
+  const i = miss[0]; ui.hintI = i; let why = '';
+  if (T.type==='fix') { const t = toks[i], s = t.show.replace(/[.,!?:]+$/,''), r = t.right.replace(/[.,!?:]+$/,'');
+    why = s.toLowerCase()===r.toLowerCase() ? (r[0]===r[0].toUpperCase() ? `„${r}“ ist ein Nomen – man schreibt es groß.` : `„${r.toLowerCase()}“ ist kein Nomen und steht nicht am Satzanfang – man schreibt es klein.`)
+        : `Hier muss „${r}“ stehen.`; }
+  else if (T.type==='capall') why = (i===0 || /[.!?]$/.test(toks[i-1].show)) ? 'Es steht am Satzanfang.' : 'Es ist ein Nomen oder ein Name.';
+  ui.fb = `<span style="color:#ffc83d">Hilfe:</span> Schau dir das gelb umrandete Wort an. ${why} Tippe es an.`;
+  render();
 }
 function taskSingle(correct, explain){
   ui.tries = (ui.tries||0)+1;
@@ -1142,8 +1163,9 @@ function fxEvent(a, v, b){
   if (a==='swNext') { S.sw.step++; save(); ui={}; render(); return true; }
   if (a==='taskGo') { ui.started=true; render(); scrollTopMain(); return true; }
   if (a==='tipShow') { const T=TASKS[ui.k]; modal(`<h2 class="h">Tipp</h2><div style="font-size:18px;line-height:1.55">${T.tip}</div><button class="btn o big" data-a="closeModal">Alles klar</button>`); return true; }
-  if (a==='ttok') { if (ui.done) return true; const i=+v; ui.sel=ui.sel||[]; ui.sel = ui.sel.includes(i)? ui.sel.filter(x=>x!==i) : ui.sel.concat(i); ui.fb=''; render(); return true; }
+  if (a==='ttok') { if (ui.done) return true; const i=+v; ui.sel=ui.sel||[]; if (ui.hintI===i) ui.hintI=null; ui.sel = ui.sel.includes(i)? ui.sel.filter(x=>x!==i) : ui.sel.concat(i); ui.fb=''; render(); return true; }
   if (a==='tcheck') { taskCheckMulti(); return true; }
+  if (a==='thint') { taskHint(); return true; }
   if (a==='tchoice') { const T=TASKS[ui.k], it=T.items[ui.i||0]; const corr = T.opts5 ? it[1] : it[2]; taskSingle((+v)===corr, T.explain ? T.explain(it) : `„${it[0]}“ ist ${['das Subjekt','das Prädikat','das Akkusativobjekt','die adverbiale Bestimmung der Zeit','die adverbiale Bestimmung des Ortes'][corr]}.`); return true; }
   if (a==='tgsel') { if (ui.done) return true; const g=+v; ui.gsel=ui.gsel||[]; ui.gsel = ui.gsel.includes(g)? ui.gsel.filter(x=>x!==g) : ui.gsel.concat(g); ui.flashG=null; ui.fb=''; render(); return true; }
   if (a==='tgcheck') { const T=TASKS[ui.k], it=T.items[ui.i||0]; const a1=(ui.gsel||[]).slice().sort((x,y)=>x-y).join(','), a2=it.ans.slice().sort((x,y)=>x-y).join(',');
