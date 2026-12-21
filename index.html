@@ -108,6 +108,8 @@ aside.today h2{margin:0;font-size:15px;font-weight:700;letter-spacing:.14em;colo
 .tok.sel{background:var(--selbg);border-color:var(--orange);color:#ffd2b8}
 .tok.ok{background:var(--okbg);border-color:#4caf50;color:#d4ffc4}
 .tok.bad{background:var(--badbg);border-color:#ff5a5f}
+.tok.hint{outline:3px dashed #ffc83d;outline-offset:3px;animation:hintp 1.2s infinite}
+@keyframes hintp{50%{outline-color:transparent}}
 .tok.punct{border-color:transparent;background:none;padding:10px 0;cursor:default}
 .fb{min-height:30px;font-size:18px;font-weight:700}
 .shake{animation:shake .4s}
@@ -503,7 +505,7 @@ function header(){
 const NAV = [['home','home','Base'],['missions','flag','Missionen'],['satz','lines','Satz der Woche'],['training','ball','Training'],['shop','bag','Shop'],['city','city','Stadt']];
 function nav(){ return `<nav class="menu" aria-label="Hauptmenü">${NAV.map(([id,ic,l])=>`<button data-a="go" data-v="${id}" class="${screen===id||(screen==='avatar'&&id==='shop')?'on':''}" ${screen===id?'aria-current="page"':''}>${ico(ic,30)}${l}</button>`).join('')}</nav>`; }
 
-function swPart(){ const k=SW_STEPS[S.sw.step]||'swend'; const m=k.match(/^sw(\d)/); return m?+m[1]:1; }
+function swPart(){ const k=SW_STEPS[S.sw.step]||'swend'; const m=k.match(/^sw(\d)/); return k==='swq'?1:m?+m[1]:1; }
 function coachLine(){
   const swSt=(S.sw&&S.sw.step)||0, swDone=swSt>=SW_STEPS.length-1, fxEnd=fxStep()==='demoend';
   const cheap=ITEMS.filter(i=>!S.owned.includes(i.id)&&i.price<=S.coins).length;
@@ -657,7 +659,7 @@ const WITNESS = {
   brandt: 'Am Freitag war ich bis 19 Uhr in der Turnhalle und habe mit meiner Mannschaft trainiert. Leon war auch dabei. Den Schlüssel für das Sekretariat hatte ich gar nicht in der Tasche.',
 };
 const FX_STEPS = ['berger','x','sus','t1','t2','t3','t4','t5','word1','spur1','end1','side','k2intro','u1','u2','u3','u4','u5','u6','word2','spur2','end2','demoend'];
-const SW_STEPS = ['swintro','sw1','sw2','sw3','sw4','sw5','sw6a','sw6b','sw6c','sw7','swend'];
+const SW_STEPS = ['swintro','swq','sw1','sw2','sw3','sw4','sw5','sw6a','sw6b','sw6c','sw7','swend'];
 const CH = {
   1: {tasks:['t1','t2','t3','t4','t5'], word:'TINTE', hint:'Damit schreibt man – zum Beispiel mit einem Füller.', label:'Kapitel 1: Ein Brief von Dr. Berger'},
   2: {tasks:['u1','u2','u3','u4','u5','u6'], word:'BRILLE', hint:'Man trägt sie auf der Nase.', label:'Kapitel 2: Ein Fund unter dem Schreibtisch'},
@@ -701,6 +703,10 @@ const TASKS = {
   u6: {type:'cloze', letter:'L', title:'Der Bericht der Spurensicherung', tip:'Tippe auf jede Lücke, bis das richtige Wort dasteht: <b>das</b> oder <b>dass</b>. Dann tippe auf „Prüfen“.<br><br>Denk an die Ersatzprobe: dieses/welches passt → das.',
        text:'Die Spurensicherung meldet: {Das} Glas ist ein Brillenglas. Es ist sicher, {dass} es von einer Brille stammt. {Das} Glas ist an einer Ecke kaputt. Wir vermuten, {dass} X die Brille am Freitag verloren hat. Wer trägt eine Brille? {Das} müssen wir jetzt herausfinden. Klar ist nur, {dass} X ganz in der Nähe war.'},
   // ---------- Satz der Woche ----------
+  swq: {type:'choice', title:'Was gehört zusammen?', unit:'Frage', long:true, small:true, q:'<i>'+SW_SENT+'</i>',
+        tip:'Manche Wörter gehören zusammen und bilden eine <b>Wortgruppe</b>.<br><br>Mit einer <b>Frage</b> findest du sie:<br><i>Wer liest? → Der junge Schüler</i><br><br>Die <b>ganze</b> Antwort auf die Frage ist eine Wortgruppe.',
+        items:[['Wer liest?',['Der junge Schüler','Der junge','Schüler liest'],0],['Was tut der Schüler?',['jeden Tag','liest','ein spannendes'],1],['Wann liest er?',['in der Bibliothek','jeden','jeden Tag'],2],['Was liest er?',['ein spannendes Buch','spannendes','ein Buch in'],0],['Wo liest er?',['der Bibliothek','in der Bibliothek','Buch in der'],1]],
+        explain:(it)=> `Richtig! „${it[1][it[2]]}“ gehört zusammen.`},
   sw1: {type:'split', title:'Wie viele Satzglieder hat der Satz?', tip:'<b>Satzglieder</b> sind Wörter oder Wortgruppen, die beim Umstellen immer zusammenbleiben.<br><br>Tippe auf die Lücken zwischen den Satzgliedern, um sie zu trennen.<br>Tipp: Das Verb (Prädikat) ist immer ein eigenes Satzglied.',
         words:SW_SENT.replace('.','').split(' '), cuts:[2,3,5,8]},
   sw2: {type:'choice', title:'Wie heißen die Satzglieder?', tip:'So findest du die Satzglieder mit Fragen:<br><b>Subjekt</b>: Wer oder was?<br><b>Prädikat</b>: Was tut jemand?<br><b>Akkusativobjekt</b>: Wen oder was?<br><b>Adverbiale Bestimmung der Zeit</b>: Wann?<br><b>Adverbiale Bestimmung des Ortes</b>: Wo?',
@@ -710,14 +716,14 @@ const TASKS = {
         umstell:true, tiles:['Jeden ___','liest','der junge Schüler','ein spannendes Buch','in der Bibliothek'], gapWord:'Tag'},
   sw4: {type:'kbtask', title:'Der Infinitiv', tip:'Der <b>Infinitiv</b> ist die Grundform eines Verbs. So steht es im Wörterbuch.<br><i>er schreibt → schreiben · sie läuft → laufen</i>',
         prompt:'Im Satz steht „liest“. Wie heißt der Infinitiv?', answer:'lesen', caseHint:'Verben schreibt man klein.'},
-  sw5: {type:'choice', title:'Die Personalformen', tip:'Das Verb verändert sich je nach Person.<br><i>ich lese, du liest …</i><br><br>Wähle für jede Person die richtige Form.',
+  sw5: {type:'choice', keepOrder:true, title:'Die Personalformen', tip:'Das Verb verändert sich je nach Person.<br><i>ich lese, du liest …</i><br><br>Wähle für jede Person die richtige Form.',
         items:[['ich ___',['lese','liest','lesen','lest'],0],['du ___',['lese','liest','lesen','lest'],1],['er / sie / es ___',['lese','liest','lesen','lest'],1],['wir ___',['lese','liest','lesen','lest'],2],['ihr ___',['lese','liest','lesen','lest'],3],['sie ___',['lese','liest','lesen','lest'],2]],
         explain:(it)=> `Richtig: ${it[0].replace('___', it[1][it[2]])}`},
   sw6a: {type:'tapset', title:'Wortarten: Finde alle Nomen.', tip:'Jetzt geht es um <b>Wortarten</b>. In drei Runden suchst du Nomen, Verben und Adjektive.<br><br><b>Nomen</b>: Man kann „der, die, das“ davor setzen.<br><b>Verben</b>: Sie sagen, was jemand tut.<br><b>Adjektive</b>: Sie sagen, wie etwas ist.',
         words:SW_SENT.replace('.','').split(' '), ok:['Schüler','Tag','Buch','Bibliothek']},
   sw6b: {type:'tapset', noIntro:true, title:'Wortarten: Finde das Verb.', tip:'<b>Verben</b> sagen, was jemand tut.', words:SW_SENT.replace('.','').split(' '), ok:['liest']},
   sw6c: {type:'tapset', noIntro:true, title:'Wortarten: Finde alle Adjektive.', tip:'<b>Adjektive</b> sagen, wie jemand oder etwas ist.', words:SW_SENT.replace('.','').split(' '), ok:['junge','spannendes']},
-  sw7: {type:'slots', title:'Die Zeitformen', tip:'Der Satz steht im <b>Präsens</b>. Setze ihn in andere Zeitformen.<br><br><b>Präteritum</b>: er las<br><b>Perfekt</b>: er hat … gelesen<br><b>Plusquamperfekt</b>: er hatte … gelesen<br><b>Futur</b>: er wird … lesen',
+  sw7: {type:'slots', keepOrder:true, title:'Die Zeitformen', tip:'Der Satz steht im <b>Präsens</b>. Setze ihn in andere Zeitformen.<br><br><b>Präteritum</b>: er las<br><b>Perfekt</b>: er hat … gelesen<br><b>Plusquamperfekt</b>: er hatte … gelesen<br><b>Futur</b>: er wird … lesen',
         items:[{name:'Präteritum', text:'Der junge Schüler ___ jeden Tag ein spannendes Buch in der Bibliothek.', slots:[[['las','liest','lese'],0]]},
                {name:'Perfekt', text:'Der junge Schüler ___ jeden Tag ein spannendes Buch in der Bibliothek ___.', slots:[[['hat','ist','wird'],0],[['gelesen','lesen','gelest'],0]]},
                {name:'Plusquamperfekt', text:'Der junge Schüler ___ jeden Tag ein spannendes Buch in der Bibliothek ___.', slots:[[['hat','hatte','war'],1],[['las','gelesen','lesen'],1]]},
@@ -756,7 +762,7 @@ function fxTop(label){
 }
 function swTop(){
   const n = Math.max(0, Math.min(7, ['sw1','sw2','sw3','sw4','sw5','sw6a','sw6b','sw6c','sw7'].indexOf(swStep())));
-  const part = {sw1:1,sw2:2,sw3:3,sw4:4,sw5:5,sw6a:6,sw6b:6,sw6c:6,sw7:7}[swStep()];
+  const part = {swq:1,sw1:1,sw2:2,sw3:3,sw4:4,sw5:5,sw6a:6,sw6b:6,sw6c:6,sw7:7}[swStep()];
   return `<div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap">
     <button class="btn" data-a="go" data-v="home" aria-label="Zurück">${ico('back',22)}</button>
     <span class="tag" style="font-size:13px;background:#38bdf8;color:#14161b;border-color:#38bdf8">SATZ DER WOCHE</span>
@@ -798,13 +804,14 @@ function introScreen(T){
 
 // ---------- task renderer ----------
 function vTask(k, header){
+  prepTask(k);
   const T = TASKS[k]; ui.k = k;
   if (!ui.started && !T.noIntro) return header + introScreen(T);
   const ch = chapterOf(k);
   let body = '';
   const sel = ui.sel||[];
   if (T.type==='tapset') {
-    body = `<div class="sentence" id="sent" style="font-size:24px">${T.words.map((w,i)=>`<button class="tok ${sel.includes(i)?'sel':''} ${ui.done&&T.ok.includes(w)?'ok':''}" data-a="ttok" data-v="${i}">${w}</button>`).join('')}</div>
+    body = `<div class="sentence" id="sent" style="font-size:24px">${T.words.map((w,i)=>`<button class="tok ${sel.includes(i)?'sel':''} ${ui.done&&T.ok.includes(w)?'ok':''} ${!ui.done&&ui.hintI===i?'hint':''}" data-a="ttok" data-v="${i}">${w}</button>`).join('')}</div>
       <div style="font-size:15px;color:var(--muted)">Markiert: ${sel.length}</div>`;
   } else if (T.type==='choice') {
     const i = ui.i||0, it = T.items[i];
@@ -815,7 +822,8 @@ function vTask(k, header){
     const gap = T.gap || '___';
     const filled = T.gap ? (T.fillOpt ? opts[corr] : it[3]) : opts[corr];
     const show = T.opts5 ? text : text.replace(gap, ui.done?`<span style="background:#1f3d22;border:1px solid var(--line);border-radius:10px;padding:2px 10px">${filled}</span>`:(T.gap?(T.gapShow||'<b>da__</b>'):'<span style="display:inline-block;min-width:110px;border-bottom:4px solid var(--ink)">&nbsp;</span>'));
-    const order = T.opts5 || opts.length>2 ? opts.map((o,j)=>[j,o]) : (i%2 ? [[1,opts[1]],[0,opts[0]]] : [[0,opts[0]],[1,opts[1]]]);
+    if (!T.opts5 && !ui.ord) ui.ord = rndPerm(opts.length);
+    const order = T.opts5 ? opts.map((o,j)=>[j,o]) : ui.ord.map(j=>[j,opts[j]]);
     body = `<div style="font-size:15px;font-weight:600;color:var(--muted)">${T.unit||(T.opts5?'Satzglied':'Satz')} ${i+1} von ${T.items.length}</div>
       ${T.q?`<div style="font-size:19px;font-weight:600;color:var(--muted)">${T.q}</div>`:''}
       <div class="sentence" id="sent" style="font-size:${T.small?24:28}px;display:block;line-height:1.6">${show}</div>
@@ -827,12 +835,22 @@ function vTask(k, header){
       ${ui.done?'':`<div style="display:flex;gap:12px;flex-wrap:wrap">${T.opts.map(o=>`<button class="btn big" style="font-size:22px" data-a="tsuf" data-v="${o}">-${o}</button>`).join('')}</div>`}`;
   } else if (T.type==='fix' || T.type==='capall') {
     const toks = fixTokens(T);
-    body = `<div class="sentence" id="sent" style="font-size:22px;gap:8px;line-height:1.3">${toks.map((t,i)=>`<button class="tok ${sel.includes(i)?'sel':''} ${ui.done&&t.err?'ok':''}" style="padding:6px 10px" data-a="ttok" data-v="${i}">${ui.done&&t.err?t.right:t.show}</button>`).join('')}</div>
+    body = `<div class="sentence" id="sent" style="font-size:22px;gap:8px;line-height:1.3">${toks.map((t,i)=>`<button class="tok ${sel.includes(i)?'sel':''} ${ui.done&&t.err?'ok':''} ${!ui.done&&ui.hintI===i?'hint':''}" style="padding:6px 10px" data-a="ttok" data-v="${i}">${ui.done&&t.err?t.right:t.show}</button>`).join('')}</div>
       <div style="font-size:15px;color:var(--muted)">Markiert: ${sel.length}</div>`;
   } else if (T.type==='comma') {
     const i = ui.i||0; const words = T.items[i].split(' '); const ci = words.indexOf('dass')-1;
     body = `<div style="font-size:15px;font-weight:600;color:var(--muted)">Satz ${i+1} von ${T.items.length}</div>
       <div class="sentence" id="sent" style="font-size:28px;gap:0;align-items:center">${words.map((w,j)=>`<span style="padding:6px 2px">${w}${ui.done&&j===ci?'<b style="color:#9cf06a">,</b>':''}</span>${j<words.length-1?`<button class="gapbtn ${ui.flash===j?'bad':''}" data-a="tgap" data-v="${j}" aria-label="Lücke" ${ui.done?'disabled':''}></button>`:''}`).join('')}</div>`;
+  } else if (T.type==='split' && ui.uh) {
+    const R2 = [{w:'Jeden Tag liest der junge Schüler ein spannendes Buch in der Bibliothek.'.split(' '), ok:[0,1], g:'jeden Tag'},
+                {w:'In der Bibliothek liest der junge Schüler jeden Tag ein spannendes Buch.'.split(' '), ok:[0,1,2], g:'in der Bibliothek'}];
+    const r = R2[Math.min(ui.uh,2)-1], us = ui.uhSel||[];
+    body = `<div class="panel" style="display:flex;flex-direction:column;gap:12px;border-color:#ffc83d">
+      <b style="color:#ffc83d;font-size:15px;letter-spacing:.08em">HILFE: DIE UMSTELLPROBE</b>
+      ${ui.uh>2 ? `<p style="margin:0;font-size:19px;line-height:1.5">Gut beobachtet: <b>jeden Tag</b> und <b>in der Bibliothek</b> sind beim Umstellen zusammengeblieben. Solche Gruppen sind <b>Satzglieder</b>.<br>Setze die Striche jetzt genau <b>zwischen</b> solche Gruppen.</p>`
+      : `<p style="margin:0;font-size:18px">Der Satz wurde umgestellt:</p>
+      <div class="sentence" style="font-size:24px">${r.w.map((w,j)=>`<button class="tok ${us.includes(j)?'sel':''} ${ui.uhOk?(r.ok.includes(j)?'ok':''):''}" data-a="uhTok" data-v="${j}" ${ui.uhOk?'disabled':''}>${w}</button>`).join('')}</div>
+      <b style="font-size:18px">Welche Wörter sind <u>zusammen</u> nach vorne gewandert? Tippe sie an.</b>`}</div>`;
   } else if (T.type==='split') {
     const cuts = ui.cuts||[];
     const n = cuts.length+1;
@@ -898,10 +916,13 @@ function vTask(k, header){
   const isItems = ['choice','suffix','comma','slots','gaps','kblist'].includes(T.type) || (T.type==='order' && !T.umstell);
   const lastItem = !isItems || (ui.i||0) >= (T.items.length-1);
   let btn = '';
-  if (T.type==='order' && !ui.done && ui.phase!=='kb') btn = `<button class="btn big" data-a="oundo" ${(ui.ans||[]).length?'':'disabled'}>↩ Rückgängig</button> <button class="btn big" data-a="oclear" ${(ui.ans||[]).length>1?'':'disabled'}>Alles löschen</button> <button class="btn o big" data-a="ocheck" ${(ui.ans||[]).length===(T.umstell?T.tiles:T.items[ui.i||0]).length?'':'disabled'}>Prüfen</button>`;
+  if (T.type==='order' && !ui.done && ui.phase!=='kb') btn = `${T.unit==='Liste'?'':'<button class="btn big" data-a="ohint">Hilfe</button> '}<button class="btn big" data-a="oundo" ${(ui.ans||[]).length?'':'disabled'}>↩ Rückgängig</button> <button class="btn big" data-a="oclear" ${(ui.ans||[]).length>1?'':'disabled'}>Alles löschen</button> <button class="btn o big" data-a="ocheck" ${(ui.ans||[]).length===(T.umstell?T.tiles:T.items[ui.i||0]).length?'':'disabled'}>Prüfen</button>`;
   else if (ui.done || ui.doneKb) btn = `<button class="btn o big" data-a="tnext">${lastItem ? 'Fertig' : 'Nächstes'}</button>`;
+  else if (T.type==='split' && ui.uh) btn = ui.uh>2 ? `<button class="btn o big" data-a="uhClose">Zurück zur Aufgabe</button>` : ui.uhOk ? `<button class="btn o big" data-a="uhNext">Weiter</button>` : `<button class="btn o big" data-a="uhCheck" ${(ui.uhSel||[]).length?'':'disabled'}>Prüfen</button>`;
+  else if (T.type==='split') btn = `<button class="btn big" data-a="uhStart">Hilfe</button> <button class="btn o big" data-a="tcheck">Prüfen</button>`;
+  else if (multi && ['tapset','fix','capall'].includes(T.type)) btn = `<button class="btn big" data-a="thint">Hilfe</button> <button class="btn o big" data-a="tcheck" ${(ui.sel||[]).length?'':'disabled'}>Prüfen</button>`;
   else if (multi) btn = `<button class="btn o big" data-a="tcheck" ${(T.type==='split'||T.type==='cloze'||(ui.sel||[]).length)?'':'disabled'}>Prüfen</button>`;
-  else if (T.type==='gaps') btn = `<button class="btn o big" data-a="tgcheck" ${(ui.gsel||[]).length?'':'disabled'}>Prüfen</button>`;
+  else if (T.type==='gaps') btn = `<button class="btn o big" data-a="tgcheck" ${(ui.gsel||[]).length||T.allowNone?'':'disabled'}>Prüfen</button>`;
   else if (T.type==='kblist' && !ui.phase) btn = `<button class="btn o big" data-a="tkbcover">Verdecken und schreiben</button>`;
   return header + `<div class="task">${ch?letterSlots(ch):''}
     <div class="qhead"><span class="tag">${ch?`Aufgabe ${CH[ch].tasks.indexOf(k)+1} von ${CH[ch].tasks.length}`:T.side?'Sidequest':'Satz der Woche'}</span><button class="btn" data-a="tipShow">Tipp</button></div>
@@ -909,6 +930,14 @@ function vTask(k, header){
     ${body}
     <div class="fb" id="fb">${ui.fb||''}</div>
     <div style="display:flex;gap:12px">${btn}</div></div>`;
+}
+function rndPerm(n){ const a=[...Array(n).keys()]; if (window.__noShuffle) return a; for (let i=n-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); [a[i],a[j]]=[a[j],a[i]]; } return a; }
+let taskPrepped = null;
+function prepTask(k){
+  if (taskPrepped===k) return; taskPrepped = k; const T = TASKS[k];
+  if (!T.items || T.keepOrder || T.umstell) return;
+  if (!T._orig) T._orig = T.items.slice();
+  const p = rndPerm(T._orig.length); T.items = p.map(i=>T._orig[i]);
 }
 function shuffleIdx(n, seed){ const a=[...Array(n).keys()]; let s=seed*9301+49297; for(let i=n-1;i>0;i--){ s=(s*9301+49297)%233280; const j=Math.floor(s/233280*(i+1)); [a[i],a[j]]=[a[j],a[i]]; } if (a.every((v,i)=>v===i) && n>1) [a[0],a[1]]=[a[1],a[0]]; return a; }
 function fixTokens(T){
@@ -929,7 +958,7 @@ function taskCheckMulti(){
   const T = TASKS[ui.k]; ui.tries = (ui.tries||0)+1;
   if (T.type==='split') {
     const c = (ui.cuts||[]).slice().sort((a,b)=>a-b).join(','), ok = T.cuts.join(',');
-    if (c===ok) { ui.done=true; ui.pts=itemPts(ui.tries)*3; ui.fb='<span style="color:#9cf06a">Richtig! Der Satz hat 5 Satzglieder.</span>'; sGood(); render(); return; }
+    if (c===ok) { ui.done=true; ui.pts=Math.max(0,itemPts(ui.tries)*3-(ui.hints||0)*2); ui.fb='<span style="color:#9cf06a">Richtig! Der Satz hat 5 Satzglieder.</span>'; sGood(); render(); return; }
     sBad(); const n=(ui.cuts||[]).length+1; ui.fb = n<5 ? 'Da fehlt noch eine Trennung. Mach die Umstellprobe: Welche Wörter bleiben zusammen?' : n>5 ? 'Zu viele Trennungen – manche Wörter gehören zusammen.' : 'Die Anzahl stimmt, aber eine Trennung sitzt an der falschen Stelle.'; render(); shakeSent(); return;
   }
   if (T.type==='cloze') {
@@ -941,12 +970,42 @@ function taskCheckMulti(){
   const sel = (ui.sel||[]);
   const okIdx = T.type==='tapset' ? T.words.map((w,i)=>T.ok.includes(w)?i:-1).filter(i=>i>=0) : fixTokens(T).map((t,i)=>t.err?i:-1).filter(i=>i>=0);
   const wrong = sel.filter(i=>!okIdx.includes(i)).length, missing = okIdx.filter(i=>!sel.includes(i)).length;
-  if (!wrong && !missing) { ui.done=true; ui.pts = itemPts(ui.tries) * Math.min(okIdx.length, 6); ui.fb='<span style="color:#9cf06a">Alles richtig!</span>'; sGood(); render(); return; }
+  if (!wrong && !missing) { ui.done=true; ui.pts = Math.max(0, itemPts(ui.tries) * Math.min(okIdx.length, 6) - 2*(ui.hints||0)); ui.fb='<span style="color:#9cf06a">Alles richtig!</span>'; sGood(); render(); return; }
   sBad();
   ui.fb = wrong && missing ? `Fast! ${wrong===1?'Ein markiertes Wort ist':wrong+' markierte Wörter sind'} falsch, und es ${missing===1?'fehlt noch eines':'fehlen noch '+missing}.`
         : wrong ? `Fast! ${wrong===1?'Ein markiertes Wort passt':wrong+' markierte Wörter passen'} nicht. Tippe ${wrong===1?'es':'sie'} nochmal an, um die Markierung zu entfernen.`
         : `Gut! Es ${missing===1?'fehlt nur noch eins':'fehlen noch '+missing}.`;
   render(); shakeSent();
+}
+function taskHint(){
+  const T = TASKS[ui.k]; if (ui.done) return; const sel = ui.sel||[];
+  const isTap = T.type==='tapset', toks = isTap ? null : fixTokens(T);
+  const okIdx = isTap ? T.words.map((w,i)=>T.ok.includes(w)?i:-1).filter(i=>i>=0) : toks.map((t,i)=>t.err?i:-1).filter(i=>i>=0);
+  const word = i => isTap ? T.words[i] : toks[i].show;
+  ui.hints = (ui.hints||0)+1;
+  const wrongSel = sel.filter(i=>!okIdx.includes(i));
+  if (wrongSel.length) { ui.hintI = wrongSel[0]; ui.fb = `<span style="color:#ffc83d">Hilfe:</span> „${word(ui.hintI)}“ ist richtig so. Tippe es an, um die Markierung zu entfernen.`; render(); return; }
+  const miss = okIdx.filter(i=>!sel.includes(i));
+  if (!miss.length) { ui.hintI = null; ui.fb = '<span style="color:#ffc83d">Hilfe:</span> Du hast alles gefunden. Tippe auf „Prüfen“.'; render(); return; }
+  const i = miss[0]; ui.hintI = i; let why = '';
+  if (T.type==='fix') { const t = toks[i], s = t.show.replace(/[.,!?:]+$/,''), r = t.right.replace(/[.,!?:]+$/,'');
+    why = s.toLowerCase()===r.toLowerCase() ? (r[0]===r[0].toUpperCase() ? `„${r}“ ist ein Nomen – man schreibt es groß.` : `„${r.toLowerCase()}“ ist kein Nomen und steht nicht am Satzanfang – man schreibt es klein.`)
+        : `Hier muss „${r}“ stehen.`; }
+  else if (T.type==='capall') why = (i===0 || /[.!?]$/.test(toks[i-1].show)) ? 'Es steht am Satzanfang.' : 'Es ist ein Nomen oder ein Name.';
+  ui.fb = `<span style="color:#ffc83d">Hilfe:</span> Schau dir das gelb umrandete Wort an. ${why} Tippe es an.`;
+  render();
+}
+function orderHint(){
+  const T = TASKS[ui.k]; if (ui.done) return; ui.ans = ui.ans||[];
+  const tiles = T.umstell ? T.tiles : T.items[ui.i||0];
+  const target = T.umstell ? [0,1] : tiles.map((t,j)=>j);
+  const max = T.umstell ? 2 : 3;
+  let p = 0; while (p < ui.ans.length && p < target.length && tiles[ui.ans[p]]===tiles[target[p]]) p++;
+  const removed = ui.ans.length - p; ui.ans = ui.ans.slice(0, p);
+  if (p >= max) { ui.fb = `<span style="color:#ffc83d">Hilfe:</span> ${removed?'Ich habe die falschen Kärtchen zurückgelegt. ':''}Der Anfang stimmt. Den Rest schaffst du allein!`; render(); return; }
+  const want = tiles[target[p]]; const j = tiles.findIndex((t,q)=>t===want && !ui.ans.includes(q));
+  ui.ans.push(j); ui.ohints = (ui.ohints||0)+1;
+  ui.fb = `<span style="color:#ffc83d">Hilfe:</span> ${removed?'Falsche Kärtchen zurückgelegt. ':''}Kärtchen ${p+1} liegt jetzt richtig: „${want.replace('___','…')}“.`; render();
 }
 function taskSingle(correct, explain){
   ui.tries = (ui.tries||0)+1;
@@ -955,6 +1014,7 @@ function taskSingle(correct, explain){
 }
 function nextItem(){ ui = {k:ui.k, started:true, i:(ui.i||0)+1, pts:ui.pts}; render(); }
 function taskFinish(){
+  taskPrepped = null;
   const T = TASKS[ui.k]; const ch = chapterOf(ui.k);
   const coins = 5 + (ui.pts||0); const xp = ch ? 25 : T.side ? 20 : 15;
   if (ch) { const L = lettersOf(ch); if (!L.includes(ui.k)) L.push(ui.k); if (CH[ch].m==='zt') S.zt.step++; else S.fx.step++; } else if (T.side) { S.zt.step++; } else { S.sw.step++; }
@@ -1142,12 +1202,13 @@ function fxEvent(a, v, b){
   if (a==='swNext') { S.sw.step++; save(); ui={}; render(); return true; }
   if (a==='taskGo') { ui.started=true; render(); scrollTopMain(); return true; }
   if (a==='tipShow') { const T=TASKS[ui.k]; modal(`<h2 class="h">Tipp</h2><div style="font-size:18px;line-height:1.55">${T.tip}</div><button class="btn o big" data-a="closeModal">Alles klar</button>`); return true; }
-  if (a==='ttok') { if (ui.done) return true; const i=+v; ui.sel=ui.sel||[]; ui.sel = ui.sel.includes(i)? ui.sel.filter(x=>x!==i) : ui.sel.concat(i); ui.fb=''; render(); return true; }
+  if (a==='ttok') { if (ui.done) return true; const i=+v; ui.sel=ui.sel||[]; if (ui.hintI===i) ui.hintI=null; ui.sel = ui.sel.includes(i)? ui.sel.filter(x=>x!==i) : ui.sel.concat(i); ui.fb=''; render(); return true; }
   if (a==='tcheck') { taskCheckMulti(); return true; }
+  if (a==='thint') { taskHint(); return true; }
   if (a==='tchoice') { const T=TASKS[ui.k], it=T.items[ui.i||0]; const corr = T.opts5 ? it[1] : it[2]; taskSingle((+v)===corr, T.explain ? T.explain(it) : `„${it[0]}“ ist ${['das Subjekt','das Prädikat','das Akkusativobjekt','die adverbiale Bestimmung der Zeit','die adverbiale Bestimmung des Ortes'][corr]}.`); return true; }
   if (a==='tgsel') { if (ui.done) return true; const g=+v; ui.gsel=ui.gsel||[]; ui.gsel = ui.gsel.includes(g)? ui.gsel.filter(x=>x!==g) : ui.gsel.concat(g); ui.flashG=null; ui.fb=''; render(); return true; }
   if (a==='tgcheck') { const T=TASKS[ui.k], it=T.items[ui.i||0]; const a1=(ui.gsel||[]).slice().sort((x,y)=>x-y).join(','), a2=it.ans.slice().sort((x,y)=>x-y).join(',');
-    if (a1===a2) { ui.flashG=null; taskSingle(true, T.okText||'Richtig!'); }
+    if (a1===a2) { ui.flashG=null; taskSingle(true, it.ans.length ? (T.okText||'Richtig!') : 'Richtig! In diesem Satz steht kein Komma – vor „und“ setzt man keins.'); }
     else { ui.flashG=(ui.gsel||[]).filter(g=>!it.ans.includes(g)); const miss = it.ans.filter(g=>!(ui.gsel||[]).includes(g)).length; ui.tries=(ui.tries||0)+1; sBad(); ui.fb = ui.flashG.length ? (T.quotes?'Ein Anführungszeichen sitzt an der falschen Stelle (rot). Tippe es nochmal an.':'Da gehört kein Komma hin (rot). Tippe die Lücke nochmal an.') : (miss===1?'Es fehlt noch eins.':`Es fehlen noch ${miss}.`); render(); shakeSent(); }
     return true; }
   if (a==='tkbcover') { ui.phase='write'; ui.kb=''; ui.fb=''; render(); return true; }
@@ -1171,6 +1232,15 @@ function fxEvent(a, v, b){
   }
   if (a==='otile') { ui.ans.push(+v); ui.fb=''; render(); return true; }
   if (a==='oclear') { ui.ans=[]; ui.fb=''; render(); return true; }
+  if (a==='ohint') { orderHint(); return true; }
+  if (a==='uhStart') { ui.uh=1; ui.uhSel=[]; ui.uhOk=false; ui.fb=''; ui.hints=(ui.hints||0)+1; render(); scrollTopMain(); return true; }
+  if (a==='uhTok') { const j=+v; ui.uhSel=ui.uhSel||[]; ui.uhSel = ui.uhSel.includes(j)? ui.uhSel.filter(x=>x!==j) : ui.uhSel.concat(j); ui.fb=''; render(); return true; }
+  if (a==='uhCheck') { const ok = ui.uh===1 ? [0,1] : [0,1,2]; const s=(ui.uhSel||[]).slice().sort((x,y)=>x-y).join(',');
+    if (s===ok.join(',')) { ui.uhOk=true; sGood(); ui.fb=`<span style="color:#9cf06a">Richtig! „${ui.uh===1?'jeden Tag':'in der Bibliothek'}“ ist zusammen gewandert.</span>`; }
+    else { sBad(); ui.fb = 'Noch nicht. Vergleiche mit dem Satz oben: Welche Wörter stehen jetzt <b>vor</b> „liest“?'; }
+    render(); return true; }
+  if (a==='uhNext') { ui.uh++; ui.uhSel=[]; ui.uhOk=false; ui.fb=''; render(); return true; }
+  if (a==='uhClose') { ui.uh=0; ui.fb=''; render(); scrollTopMain(); return true; }
   if (a==='oundo') { (ui.ans||[]).pop(); ui.fb=''; render(); return true; }
   if (a==='ounset') { if (ui.done) return true; ui.ans.splice(+v,1); ui.fb=''; render(); return true; }
   if (a==='ocheck') {
@@ -1182,7 +1252,7 @@ function fxEvent(a, v, b){
       return true;
     }
     const it = T.items[ui.i||0];
-    if (ui.ans.every((j,p)=>it[j]===it[p])) { ui.done=true; ui.pts=(ui.pts||0)+itemPts(ui.tries); ui.fb='<span style="color:#9cf06a">Richtig!</span>'; sGood(); render(); }
+    if (ui.ans.every((j,p)=>it[j]===it[p])) { ui.done=true; ui.pts=(ui.pts||0)+Math.max(0,itemPts(ui.tries)-(ui.ohints||0)); ui.fb='<span style="color:#9cf06a">Richtig!</span>'; sGood(); render(); }
     else { sBad(); ui.fb='Die Reihenfolge stimmt noch nicht. Tippe oben die Kärtchen an, die falsch sind – sie wandern zurück.'; render(); shakeSent(); }
     return true;
   }
@@ -1277,7 +1347,7 @@ Object.assign(TASKS, {
   z5: {type:'capall', letter:'T', title:'Alles kleingeschrieben!', tip:'In Milas Notizen ist <b>alles</b> kleingeschrieben.<br><br>Tippe alle Wörter an, die man großschreibt. Denk an die <b>Nomen</b> – und an die <b>Satzanfänge</b>!',
        text:'Am Montag kam Mila in die Klasse. Sie hatte einen Block und einen Stift dabei. Die Schüler erzählten von den Rätseln. Mila schrieb alles auf. Herr Okafor machte ein Foto.'},
   // ---------- Sidequest Herr Brandt ----------
-  sb1: {type:'slots', side:true, title:'Der Spielbericht im Präteritum', tip:T_PRAET,
+  sb1: {type:'slots', side:true, keepOrder:true, title:'Der Spielbericht im Präteritum', tip:T_PRAET,
         items:[{name:'Präteritum', text:'Am Samstag ___ meine Mannschaft gegen den SV Eichdorf.', slots:[[['spielt','spielte','gespielt'],1]]},
                {name:'Präteritum', text:'Nach zehn Minuten ___ Jonas das erste Tor.', slots:[[['schießt','geschossen','schoss'],2]]},
                {name:'Präteritum', text:'Die Zuschauer ___ laut.', slots:[[['jubelten','jubeln','gejubelt'],0]]},
@@ -1317,12 +1387,14 @@ Object.assign(TASKS, {
         explain:(it)=> `${it[3]} – verlängert: ${it[4]}`},
   // ---------- Kapitel 3: Der Artikel ----------
   z11: {type:'gaps', letter:'M', title:'Kommas in Aufzählungen', mark:',', okText:'Richtig!',
-        tip:'Bei einer <b>Aufzählung</b> trennt man die Teile mit einem <b>Komma</b>.<br>Vor <b>und</b> und <b>oder</b> steht <b>kein</b> Komma.<br><br><i>Ich lese Krimis<b>,</b> Comics und Zeitungen.</i><br><br>Tippe auf die Lücken, in die ein Komma gehört.',
+        tip:'Bei einer <b>Aufzählung</b> trennt man die Teile mit einem <b>Komma</b>.<br>Vor <b>und</b> und <b>oder</b> steht <b>kein</b> Komma.<br><br><i>Ich lese Krimis<b>,</b> Comics und Zeitungen.</i><br><br>Tippe auf die Lücken, in die ein Komma gehört. Achtung: Nicht in jedem Satz steht ein Komma! Dann tippst du gleich auf „Prüfen“.',
+        allowNone:true,
         items:[{w:'Frau Lamprecht liebt Bücher Rätsel und Tee.'.split(' '), ans:[4]},
                {w:'Mila Leon und Herr Okafor besuchen die Bibliothek.'.split(' '), ans:[1]},
-               {w:'Die Kasse war rot schwer und voller Geld.'.split(' '), ans:[4]},
-               {w:'Frau Lamprecht hat gelesen gelacht und gesummt.'.split(' '), ans:[4]},
-               {w:'In der Bibliothek gibt es Krimis Comics Lexika und Zeitschriften.'.split(' '), ans:[6,7]}]},
+               {w:'In der Bibliothek gibt es Krimis Comics Lexika und Zeitschriften.'.split(' '), ans:[6,7]},
+               {w:'Herr Brandt Frau Kaya und Leon helfen beim Basar.'.split(' '), ans:[2]},
+               {w:'Wir brauchen Papier Stifte Kleber und eine Kamera.'.split(' '), ans:[3,4]},
+               {w:'Mila und Leon schreiben den Artikel.'.split(' '), ans:[]}]},
   z12: {type:'choice', letter:'A', title:'Welche Zeitform?', unit:'Satz', ask:'{w}', opts5:['Präsens','Präteritum','Perfekt'],
         tip:'<b>Präsens</b>: Es passiert jetzt. <i>Mila schreibt.</i><br><b>Präteritum</b>: Es ist vorbei (Bericht). <i>Mila schrieb.</i><br><b>Perfekt</b>: Es ist vorbei (beim Erzählen). <i>Mila hat geschrieben.</i><br><br>Beim Perfekt gibt es immer <b>zwei</b> Teile: hat/ist + Partizip.',
         items:[['Frau Lamprecht versteckte die Kasse.',1],['Die Klasse hat den Fall gelöst.',2],['Mila schreibt einen Artikel.',0],['Herr Brandt trainierte in der Turnhalle.',1],['Wir haben eine Spur gefunden.',2],['Die Zeitung erscheint am Freitag.',0]],
@@ -1459,13 +1531,16 @@ function badgeRow(){
 
 
 // ---------- render ----------
+window.__leg = { get ui(){ return ui; }, get TASKS(){ return TASKS; } };
 function render(){
   let body = '';
   if (screen==='home') body=vHome(); else if (screen==='shop') body=vShop(); else if (screen==='avatar') body=vAvatar();
   else if (screen==='missions') body=vMissions(); else if (screen==='fallx') body=KLASSE?vFxSolved():vFx(); else if (screen==='zeitung') body=vZt(); else if (screen==='pinn') body=vPinn(); else if (screen==='satz') body=vSw();
   else if (screen==='training') body=vTraining(); else if (screen==='city') body=vCity(); else if (screen==='warm') body=vWarm();
   const showNav = !(screen==='warm' || (screen==='avatar' && S.tut===2));
+  const oldMain = document.getElementById('main'), keepY = (oldMain && render._scr===screen) ? oldMain.scrollTop : 0; render._scr = screen;
   document.getElementById('app').innerHTML = header() + `<main id="main">${body}</main>` + (showNav?nav():'');
+  if (keepY) { const m=document.getElementById('main'); if (m) m.scrollTop = keepY; }
   const old = document.getElementById('tutov'); if (old) old.remove();
   const tl = tutorialLayer(); if (tl) document.body.insertAdjacentHTML('beforeend', tl);
   if (S.tut===3) document.getElementById('house')?.classList.add('pulse');
