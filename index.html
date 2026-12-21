@@ -1730,7 +1730,7 @@ function cityMapSvg(o){
   cells.slice(N).forEach(([r,c],i) => { const [x,y] = at(r,c); items.push({x,y,draw:()=>{ if (i%3===0) g.pine(x+1.6,y+1.4,0.9); else if (i%3===1) { g.tree(x+1.2,y+1.0,0.7); g.bush(x+2.3,y+2.3,0.45); } else { g.tree(x+1.8,y+1.8,0.8,'#3f8f44'); g.flowersAt([[x+0.8,y+2.4,'#ff9ff3'],[x+1.2,y+2.6,'#ffd23f']]); } }}); });
   // Sonderbauten
   const order = ['kino','spielhalle','bolz','sport','tribuene','stadion','eis'];
-  const st = k => { const i = order.indexOf(k); return i < o.built ? 'fertig' : (i === o.built ? 'bau' : 'spaeter'); };
+  const st = k => { const i = order.indexOf(k); return i < o.built ? 'fertig' : (i === o.built && !o.zu ? 'bau' : 'spaeter'); };
   { const [x,y] = at(...spec.statue); items.push({x,y,draw:()=>statue(x,y), info:'statue'}); }
   for (const k of ['kino','spielhalle','eis']) { const [x,y] = at(...spec[k]); items.push({x,y,draw:()=>special(k, st(k), x, y), info:'b:'+k}); }
   { const [x,y] = at(...spec.sport); const lvl = ['bolz','sport','tribuene','stadion'].filter(k=>st(k)==='fertig').length;
@@ -1827,11 +1827,12 @@ function cityData(){
   // App: echte Daten vom Server; Demo/Klasse: Beispielstadt
   if (APP && ME && ME.nachbarn) { const nb = ME.nachbarn, einst = (ME.stadt && ME.stadt.einstellungen) || {};
     const hs = (nb.haeuser||[]).slice(); if (nb.meins >= 0) hs[nb.meins] = S.house;
-    return {name: cityTitle(ME.stadt), haeuser: hs, meins: nb.meins, kasse: nb.kasse, goals: cityGoals(einst, nb.anzahl), anzahl: nb.anzahl, beispiel: false, wahl: ME.stadt && ME.stadt.wahl}; }
+    return {name: cityTitle(ME.stadt), haeuser: hs, meins: nb.meins, kasse: nb.kasse, goals: cityGoals(einst, nb.anzahl), anzahl: nb.anzahl, beispiel: false, wahl: ME.stadt && ME.stadt.wahl,
+      offen: !!nb.kasseOffen, offenSeit: nb.kasseOffen, ab: nb.kasseAb, stein: nb.steinhaeuser, basis: nb.meinBasis||0}; }
   const rnd = (i) => { let s = Math.sin(i*99.13)*10000; return s - Math.floor(s); };
   const haeuser = Array.from({length:22}, (_,i)=> i===12 ? S.house : (rnd(i) < 0.55 ? 1 : rnd(i+3) < 0.6 ? 2 : 3));
   const goals = cityGoals({}, 22);
-  return {name: 'Zeltstadt 8c', haeuser, meins: 12, kasse: Math.round(goals[0].kosten*0.64), goals, anzahl: 22, beispiel: true};
+  return {name: 'Zeltstadt 8c', haeuser, meins: 12, kasse: Math.round(goals[0].kosten*0.64), goals, anzahl: 22, beispiel: true, offen: true, basis: 0};
 }
 const datum = (t) => new Date(t).toLocaleDateString('de-DE', {weekday:'long', day:'numeric', month:'long'});
 function wahlPanel(w){
@@ -1855,11 +1856,14 @@ function wahlPanel(w){
 function wahlNotice(){
   // einmalige Meldungen (nur App, nur nach dem Tutorial, nur wenn kein Fenster offen ist)
   if (!APP || !ME || !ME.stadt || S.tut < 8 || document.getElementById('modal')) return;
-  const w = ME.stadt.wahl; if (!w) return; S.wahl = S.wahl || {};
-  const show = (key, html) => { S.wahl[key] = true; saveLocal(); setTimeout(()=>modal(html), 400); };
-  if (w.phase==='vorschlag' && !S.wahl['v'+w.seit]) return show('v'+w.seit, `<h2 class="h">Achtung, Bürgermeisterei!</h2><p>Der Begriff <b>„Zeltstadt“</b> ist mittlerweile nicht mehr passend – die Hälfte von euch wohnt schon in einer Holzhütte!</p><p>Eure Stadt braucht einen neuen Namen. Du darfst einen Vorschlag machen. Danach stimmt ihr gemeinsam ab.</p><div style="display:flex;gap:10px;flex-wrap:wrap"><button class="btn o big" data-a="wGo">Vorschlag machen</button><button class="btn big" data-a="closeModal">Später</button></div>`);
-  if (w.phase==='abstimmung' && !w.stimme && !S.wahl['a'+w.ende]) return show('a'+w.ende, `<h2 class="h">Die Abstimmung läuft!</h2><p>Wie soll eure Stadt heißen? Es stehen ${w.vorschlaege.length} Namen zur Wahl. Du hast eine Stimme – die Abstimmung läuft bis ${datum(w.ende)}.</p><div style="display:flex;gap:10px;flex-wrap:wrap"><button class="btn o big" data-a="wGo">Zur Abstimmung</button><button class="btn big" data-a="closeModal">Später</button></div>`);
-  if (w.phase==='fertig' && w.name && !S.wahl['f'+w.name]) return show('f'+w.name, `<h2 class="h">Eure Stadt hat einen Namen!</h2><p style="font-size:22px"><b>${cEsc(cityTitle(ME.stadt))}</b></p><p>Ab jetzt steht der Name über eurer Stadt.</p><button class="btn o big" data-a="wGo">Ansehen</button>`);
+  const w = ME.stadt.wahl, nb = ME.nachbarn || {}; S.wahl = S.wahl || {};
+  // Ist gerade ein anderes Fenster offen, kommt die Meldung beim nächsten Mal
+  const show = (key, html) => { setTimeout(()=>{ if (document.getElementById('modal')) return; S.wahl[key] = true; saveLocal(); modal(html); }, 400); };
+  if (nb.kasseOffen && !S.wahl['k'+nb.kasseOffen]) { const g = cityGoals((ME.stadt.einstellungen)||{}, nb.anzahl)[0];
+    return show('k'+nb.kasseOffen, `<h2 class="h">Die Stadtkasse ist offen!</h2><p>${nb.kasseAb>0?`${nb.kasseAb} von euch wohnen schon in einem Steinhaus. `:''}Jetzt habt ihr ein gemeinsames Ziel: Ihr spart zusammen für ein <b>${g.n}</b> – und wenn es fertig ist, gibt es <b>${cEsc(g.b)}</b>!</p><p>Bei jeder Belohnung kommen ab jetzt etwa 10 % extra in die Stadtkasse. Dir wird nichts abgezogen.</p><button class="btn o big" data-a="wGo">Zur Stadt</button>`); }
+  if (w && w.phase==='vorschlag' && !S.wahl['v'+w.seit]) return show('v'+w.seit, `<h2 class="h">Achtung, Bürgermeisterei!</h2><p>Der Begriff <b>„Zeltstadt“</b> ist mittlerweile nicht mehr passend – die Hälfte von euch wohnt schon in einer Holzhütte!</p><p>Eure Stadt braucht einen neuen Namen. Du darfst einen Vorschlag machen. Danach stimmt ihr gemeinsam ab.</p><div style="display:flex;gap:10px;flex-wrap:wrap"><button class="btn o big" data-a="wGo">Vorschlag machen</button><button class="btn big" data-a="closeModal">Später</button></div>`);
+  if (w && w.phase==='abstimmung' && !w.stimme && !S.wahl['a'+w.ende]) return show('a'+w.ende, `<h2 class="h">Die Abstimmung läuft!</h2><p>Wie soll eure Stadt heißen? Es stehen ${w.vorschlaege.length} Namen zur Wahl. Du hast eine Stimme – die Abstimmung läuft bis ${datum(w.ende)}.</p><div style="display:flex;gap:10px;flex-wrap:wrap"><button class="btn o big" data-a="wGo">Zur Abstimmung</button><button class="btn big" data-a="closeModal">Später</button></div>`);
+  if (w && w.phase==='fertig' && w.name && !S.wahl['f'+w.name]) return show('f'+w.name, `<h2 class="h">Eure Stadt hat einen Namen!</h2><p style="font-size:22px"><b>${cEsc(cityTitle(ME.stadt))}</b></p><p>Ab jetzt steht der Name über eurer Stadt.</p><button class="btn o big" data-a="wGo">Ansehen</button>`);
 }
 async function cityRefresh(force){
   if (!APP || !ME || (!force && Date.now() - (ME._cityT||0) < 30000)) return; ME._cityT = Date.now();
@@ -1868,12 +1872,13 @@ async function cityRefresh(force){
     if (screen==='city' && !typing && !document.getElementById('modal')) render(); wahlNotice(); } } catch(e) {}
 }
 function cityInfo(v){
-  const D = cityData(), stt = cityStatus(D.goals, D.kasse), order = CITY_GOALS.map(g=>g.k);
+  const D = cityData(), stt = cityStatus(D.goals, D.offen ? D.kasse : 0), order = CITY_GOALS.map(g=>g.k);
   const box = (t, txt) => modal(`<h2 class="h">${t}</h2>${txt}<button class="btn o big" data-a="closeModal">OK</button>`);
   if (v.startsWith('h:')) { const i = +v.slice(2), lvl = D.haeuser[i]||1;
     if (i===D.meins) return box('Deine Base', `<p>Du wohnst in: <b>${HAUS_NAMEN[lvl-1]}</b>.</p><p>Mit jeder Aufgabe sammelst du Erfahrung – so wird deine Base immer größer.</p>`);
     return box(HAUS_NAMEN[lvl-1], `<p>Hier wohnt jemand aus eurer Stadt.</p>`); }
   if (v==='statue') return box('Statue von Lord E.', `<p>Lord E. hat diese Stadt gegründet. Er schaut jeden Tag nach, wie weit ihr seid.</p>`);
+  if (!D.offen) return box('Bauplatz', `<p>Hier entsteht später etwas.</p><p>Sobald die Stadtkasse offen ist, spart ihr gemeinsam dafür. Dafür brauchen ${D.ab} von euch ein Steinhaus – jetzt sind es ${D.stein}.</p>`);
   const sportKeys = ['bolz','sport','tribuene','stadion'];
   const k = v==='sport' ? (sportKeys.find(x=>order.indexOf(x)>=stt.built) || 'stadion') : v.slice(2);
   const i = order.indexOf(k), g = D.goals[i];
@@ -1900,8 +1905,8 @@ function cityEvent(a, v, b){
   return false;
 }
 function vCity(){
-  const D = cityData(), stt = cityStatus(D.goals, D.kasse), mine = Math.floor((S.earned||0)/10);
-  const svg = cityMapSvg({haeuser: D.haeuser, meins: D.meins, built: stt.built, pct: stt.pct, nextKey: stt.next ? stt.next.k : null, name: D.name});
+  const D = cityData(), stt = D.offen ? cityStatus(D.goals, D.kasse) : {built:0, next:null, rest:0, pct:0}, mine = Math.max(0, Math.floor((S.earned||0)/10) - D.basis);
+  const svg = cityMapSvg({haeuser: D.haeuser, meins: D.meins, built: stt.built, pct: stt.pct, nextKey: stt.next ? stt.next.k : null, name: D.name, zu: !D.offen});
   if (APP && ME) { setTimeout(()=>cityRefresh(), 0); const seen = S.cityBuilt||0; if (stt.built > seen) { S.cityBuilt = stt.built; saveLocal(); const neu = D.goals.slice(seen, stt.built);
     setTimeout(()=>modal(`<h2 class="h">${neu.length>1?'Neue Gebäude':'Neues Gebäude'}: ${neu.map(g=>g.n).join(', ')}!</h2><p>Eure Stadtkasse hat es geschafft. ${neu.length>1?'Die Belohnungen':'Die Belohnung'}: <b>${neu.map(g=>cEsc(g.b)).join(', ')}</b>. Deine Lehrkraft sagt euch, wann es so weit ist.</p><button class="btn o big" data-a="closeModal">Super!</button>`), 300); } }
   return `<div class="page" style="max-width:1200px">
@@ -1913,14 +1918,18 @@ function vCity(){
         ${APP ? wahlPanel(D.wahl) : ''}
         <div class="panel" style="display:flex;flex-direction:column;gap:10px">
           <span style="font-size:12px;font-weight:800;letter-spacing:.12em;color:var(--lime)">STADTKASSE</span>
-          ${stt.next ? `<b class="h" style="font-size:20px">Nächstes Ziel: ${stt.next.n}</b>
+          ${!D.offen ? `<b class="h" style="font-size:20px">Noch geschlossen</b>
+            <span style="color:var(--muted)">Die Stadtkasse öffnet, wenn ${D.ab} von euch ein Steinhaus haben.</span>
+            <div class="bar" style="height:12px"><div style="width:${Math.min(100, Math.round(D.stein/Math.max(1,D.ab)*100))}%"></div></div>
+            <span>Jetzt: <b>${D.stein} von ${D.ab}</b> Steinhäusern</span>`
+          : stt.next ? `<b class="h" style="font-size:20px">Nächstes Ziel: ${stt.next.n}</b>
             <div class="bar" style="height:12px"><div style="width:${stt.pct}%"></div></div>
-            <span style="color:var(--muted)">${stt.rest} von ${stt.next.kosten} Münzen · Belohnung: <b style="color:var(--text)">${cEsc(stt.next.b)}</b></span>`
-          : `<b class="h" style="font-size:20px">Alles gebaut! 🎉</b>`}
-          <span style="font-size:14px;color:var(--muted)">Von jeder Belohnung fließen etwa 10 % in die Stadtkasse. Dein Beitrag bisher: <b style="color:var(--text)">${mine} Münzen</b>.</span></div>
+            <span style="color:var(--muted)">${stt.rest} von ${stt.next.kosten} Münzen · Belohnung: <b style="color:var(--text)">${cEsc(stt.next.b)}</b></span>
+            <span style="font-size:14px;color:var(--muted)">Bei jeder Belohnung kommen etwa 10 % extra in die Stadtkasse – dir wird nichts abgezogen. Dein Beitrag bisher: <b style="color:var(--text)">${mine} Münzen</b>.</span>`
+          : `<b class="h" style="font-size:20px">Alles gebaut! 🎉</b>`}</div>
         <div class="panel" style="display:flex;flex-direction:column;gap:8px">
           <b class="h" style="font-size:18px">Gebäude der Stadt</b>
-          ${D.goals.map((g,i)=>`<div style="display:flex;align-items:center;gap:10px;font-size:15px"><span class="tag" style="min-width:74px;text-align:center;${i<stt.built?'background:#1f3d22;border-color:#4caf50;color:#d4ffc4':i===stt.built?'background:#3a2a1e;border-color:var(--orange);color:#ffd2b8':''}">${i<stt.built?'fertig':i===stt.built?'im Bau':'später'}</span><span><b>${g.n}</b> · ${cEsc(g.b)}</span></div>`).join('')}
+          ${D.goals.map((g,i)=>`<div style="display:flex;align-items:center;gap:10px;font-size:15px"><span class="tag" style="min-width:74px;text-align:center;${i<stt.built?'background:#1f3d22;border-color:#4caf50;color:#d4ffc4':i===stt.built&&D.offen?'background:#3a2a1e;border-color:var(--orange);color:#ffd2b8':''}">${i<stt.built?'fertig':i===stt.built&&D.offen?'im Bau':'später'}</span><span><b>${g.n}</b> · ${cEsc(g.b)}</span></div>`).join('')}
         </div></div></div></div>`;
 }
 
