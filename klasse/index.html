@@ -394,8 +394,10 @@ const P_BRANDT = `<svg style="width:100%;height:100%;display:block" xmlns="http:
   <text x="300" y="625" text-anchor="middle" font-family="Courier New" font-weight="bold" font-size="30" fill="#f2f2f2">FRAU LAMPRECHT</text>
   <text x="300" y="657" text-anchor="middle" font-family="Courier New" font-size="22" fill="#f2d28b">BIBLIOTHEKARIN</text></svg>`;
 const {avatar} = window.LEGAvatar;
-const KLASSE = true;
+const MODE = 'klasse', KLASSE = MODE==='klasse', APP = MODE==='app', API = '';
 const KEY = KLASSE ? 'leg-klasse-v1' : 'leg-demo-v1';
+let ME = null;           // angemeldetes Kind (nur in der App): {token,id,nr,stadt,schalter}
+const curKey = () => APP ? 'leg-app-' + (ME ? ME.id : 'x') : KEY;
 const HUT_XP = 600; // Demo: Holzhütte kommt fest am Ende von Kapitel 2
 
 // ---------- icons ----------
@@ -449,10 +451,14 @@ const COACH = {skin:'#f1c9a5',hair:'ponytail',hairCol:'#d8a84e',top:{type:'triko
 // ---------- state ----------
 const fresh = () => ({v:1, tut:0, av:{face:'a',skin:'#e8b58e',hair:'short',hairCol:'#5a3b24',scarf:null}, owned:[], eq:{}, coins:0, xp:0, house:1, flame:{n:0,last:null}, sound:false, fx:{chapter:0}, warm:false});
 let S;
-try { S = JSON.parse(localStorage.getItem(KEY)) || fresh(); } catch(e) { S = fresh(); }
-const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch(e) {} };
-let screen = 'home', shopTab = 'shop', ui = {};
-setInterval(()=>{ if (document.visibilityState==='visible' && S.tut>0) { S.sec=(S.sec||0)+15; save(); } }, 15000);
+try { S = APP ? fresh() : (JSON.parse(localStorage.getItem(KEY)) || fresh()); } catch(e) { S = fresh(); }
+const saveLocal = () => { try { localStorage.setItem(curKey(), JSON.stringify(S)); } catch(e) {} };
+const save = () => { S.t = Date.now(); saveLocal(); if (APP && ME) markDirty(); };
+let screen = 'home', shopTab = 'shop', ui = {}; var lastAct = Date.now();
+setInterval(()=>{ if (document.visibilityState==='visible' && S.tut>0 && (!APP || ME) && Date.now()-lastAct < 120000) {
+  S.sec=(S.sec||0)+15; const d=new Date(), st=S.stat=S.stat||{tp:{}}; st.days=st.days||{}; st.hrs=st.hrs||Array(24).fill(0); st.wd=st.wd||Array(7).fill(0);
+  const k=today(); st.days[k]=(st.days[k]||0)+15; st.hrs[d.getHours()]+=15; st.wd[(d.getDay()+6)%7]+=15;
+  const school = d.getDay()>=1 && d.getDay()<=5 && d.getHours()>=7 && d.getHours()<14; st[school?'school':'home']=(st[school?'school':'home']||0)+15; saveLocal(); } }, 15000);
 
 function avatarObj(){
   const o = Object.assign({grin:true}, S.av);
@@ -474,17 +480,17 @@ function tone(freqs, dur=.12){
       o.connect(g); g.connect(actx.destination); const t=actx.currentTime+i*dur; o.start(t); g.gain.exponentialRampToValueAtTime(.001,t+dur*1.6); o.stop(t+dur*1.7); });
   }catch(e){}
 }
-const sGood = () => tone([660,880]); const sBad = () => tone([220],.18); const sCoin = () => tone([988,1319],.09);
+const sGood = () => tone([660,880]); const sBad = () => { try { statWrong(); } catch(e) {} tone([220],.18); }; const sCoin = () => tone([988,1319],.09);
 
 // ---------- helpers ----------
 const today = () => { const d=new Date(); return d.getFullYear()+'-'+(d.getMonth()+1)+'-'+d.getDate(); };
 function bumpFlame(){
   const t = today(); if (S.flame.last === t) return;
   const y = new Date(); y.setDate(y.getDate()-1); const ys = y.getFullYear()+'-'+(y.getMonth()+1)+'-'+y.getDate();
-  S.flame.n = (S.flame.last === ys) ? S.flame.n+1 : 1; S.flame.last = t;
+  S.flame.n = (S.flame.last === ys) ? S.flame.n+1 : 1; S.flame.last = t; S.flame.max = Math.max(S.flame.max||0, S.flame.n);
 }
 function reward(coins, xp){
-  S.coins += coins; S.xp += xp; bumpFlame(); save(); sCoin();
+  S.coins += coins; S.xp += xp; S.earned = (S.earned||0) + coins; bumpFlame(); save(); sCoin(); if (APP && ME) syncSoon(2500);
   if (S.house < 2 && S.xp >= HUT_XP){ S.house = 2; save(); setTimeout(()=>modal(`<h2 class="h">Level up!</h2><div style="display:flex;justify-content:center">${HUT.replace('class="house-svg"','class="house-svg" style="width:320px;margin:0"')}</div><p>Aus deinem Zelt ist eine <b>Holzhütte</b> geworden. </p><button class="btn o big" data-a="closeModal">Weiter</button>`),600); }
 }
 function toast(msg){ const t=document.createElement('div'); t.className='toast'; t.textContent=msg; document.body.appendChild(t); setTimeout(()=>t.remove(),2200); }
@@ -497,7 +503,7 @@ function header(){
   const next = S.house>=2 ? 'Nächstes Level: Steinhaus' : 'Nächstes Level: Holzhütte';
   return `<header class="top">
     <button class="avbtn" data-a="settings" aria-label="Mein Avatar und Einstellungen">${headSvg(avatarObj())}</button>
-    <div class="who"><b class="h">Player #1</b><span>Zeltstadt 8c${KLASSE?'':' · Demo'}</span></div>
+    <div class="who"><b class="h">Player #${myNr()}</b><span>${cityName()}</span></div>
     <div class="prog"><span>${next}</span><div class="bar"><div style="width:${S.house>=2?8:pct}%"></div></div></div>
     <div class="pills"><div class="pill" id="pFlame">${FLAME}<span class="h">${S.flame.n} ${S.flame.n===1?'Tag':'Tage'}</span></div><div class="pill" id="pCoins">${COIN}<span class="h">${S.coins}</span></div></div>
   </header>`;
@@ -542,7 +548,7 @@ function vHome(){
     <aside class="today">
       <h2 class="h">Heute</h2>
       <div class="tcard" ${swDone?'style="opacity:.75"':''}><div class="ico" style="background:#16283a">${ico(swDone?'check':'lines',28,swDone?'#c6ff3d':'#38bdf8')}</div><div class="txt"><b>Satz der Woche</b><span>${swDone?'Erledigt · nächste Woche kommt ein neuer Satz':swSt>0?`Teil ${Math.min(7,swPart())} von 7`:'Neuer Satz wartet auf dich'}</span></div><button class="btn" data-a="go" data-v="satz">${swDone?'Ansehen':swSt>0?'Weiter':'Los'}</button></div>
-      ${KLASSE ? ztHomeCard() : `<div class="mcard" id="fxcard">
+      ${KLASSE || (APP && ztUnlocked() && (S.zt.step>0 || fxStep()==='demoend')) ? ztHomeCard() : `<div class="mcard" id="fxcard">
         <div style="display:flex;align-items:center;gap:14px"><div class="ico" style="background:#3a2216">${ico('search',28,'#ff6a1a')}</div><div style="display:flex;flex-direction:column;gap:3px"><span class="lbl">MISSION · ${S.fx.step===0?'NEU':fxEnd?'DEMO-ENDE':'LÄUFT'}</span><b style="font-size:18px">Fall X – Die verschwundene Spendenkasse</b></div></div>
         <div style="display:flex;align-items:center;gap:12px"><div class="mbar" style="flex:1"><div style="width:${fxPct}%"></div></div><span style="font-size:14px;color:#d9cfc8">Kapitel ${S.fx.chapter} von 8</span></div>
         <button class="btn o" data-a="go" data-v="${fxEnd?'pinn':'fallx'}">${S.fx.step===0?'Fall X starten':fxEnd?'Zur Pinnwand':'Weiterspielen'}</button>
@@ -563,7 +569,7 @@ function vShop(){
   }).join('') || `<p style="font-size:17px;color:var(--muted)">Du hast noch nichts gekauft.</p>`;
   return `<div class="page"><h1 class="h">Shop</h1>
     <div class="shop">
-      <div class="preview">${avSvg(o,'big')}<b class="h" style="font-size:20px">Player #1</b><div style="display:flex;align-items:center;gap:8px;font-weight:700;font-size:18px">${COIN} ${S.coins} Münzen</div><button class="btn" data-a="go" data-v="avatar">Aussehen ändern</button></div>
+      <div class="preview">${avSvg(o,'big')}<b class="h" style="font-size:20px">Player #${myNr()}</b><div style="display:flex;align-items:center;gap:8px;font-weight:700;font-size:18px">${COIN} ${S.coins} Münzen</div><button class="btn" data-a="go" data-v="avatar">Aussehen ändern</button></div>
       <div style="flex:1;display:flex;flex-direction:column;gap:14px;min-width:0">${tabs}<div class="items">${list}</div><p style="margin:0;font-size:14px;color:var(--muted)">Tippe auf ein gekauftes Teil, um es an- oder auszuziehen.</p></div>
     </div></div>`;
 }
@@ -593,6 +599,10 @@ function vMissions(){
     const card = (t,d,st,v,btn,lock) => `<div class="panel ${lock?'locked':''}" style="display:flex;flex-direction:column;gap:10px"><span class="tag">${st}</span><b class="h" style="font-size:22px">${t}</b><span style="color:var(--muted)">${d}</span>${v?`<button class="btn o" data-a="go" data-v="${v}">${btn}</button>`:''}</div>`;
     return placeholder('Missionen','Fall X habt ihr schon gelöst. Jetzt geht die Geschichte weiter.',
       `<div class="grid3">${card('Die Schülerzeitung','Mila braucht eure Hilfe für den großen Artikel · Großschreibung, Wortarten, das/dass, wörtliche Rede, Merkwörter', zd?'Geschafft':S.zt.step?'Läuft':'Neu','zeitung', zd?'Ansehen':'Öffnen')}${card('Fall X – Die verschwundene Spendenkasse','Im Unterricht gelöst','Gelöst ✓','fallx','Auflösung ansehen')}${card('Kommasetzung mit Komma','Kommt bald','Gesperrt',null,'',true)}</div>${badgeRow()}`); }
+  if (APP) { const zu = ztUnlocked(), zd = ztStep()==='zdone', fxEnd = fxStep()==='demoend';
+    const card = (t,d,st,v,btn,lock) => `<div class="panel ${lock?'locked':''}" style="display:flex;flex-direction:column;gap:10px"><span class="tag">${st}</span><b class="h" style="font-size:22px">${t}</b><span style="color:var(--muted)">${d}</span>${v?`<button class="btn o" data-a="go" data-v="${v}">${btn}</button>`:''}</div>`;
+    return placeholder('Missionen', testMode() ? 'Testmodus: Alle Missionen sind freigeschaltet. Achtung, die Schülerzeitung verrät die Auflösung von Fall X.' : 'Wähle eine Mission.',
+      `<div class="grid3">${card('Fall X – Die verschwundene Spendenkasse','Kriminalfall · Großschreibung, das/dass, Zeitformen', S.fx.step===0?'Neu':fxEnd?'Kapitel 1–2 geschafft':'Läuft','fallx', S.fx.step===0?'Starten':'Öffnen')}${zu?card('Die Schülerzeitung','Mila braucht Hilfe für den großen Artikel · Großschreibung, Wortarten, das/dass, wörtliche Rede, Merkwörter', zd?'Geschafft':S.zt.step?'Läuft':'Neu','zeitung', zd?'Ansehen':'Öffnen'):card('Die Schülerzeitung','Wird freigeschaltet, wenn Fall X gelöst ist','Gesperrt',null,'',true)}${card('Kommasetzung mit Komma','Kommt bald','Gesperrt',null,'',true)}</div>${badgeRow()}`); }
   const m = (t,d,st,act) => `<div class="panel ${act?'':'locked'}" style="display:flex;flex-direction:column;gap:10px"><span class="tag">${st}</span><b class="h" style="font-size:22px">${t}</b><span style="color:var(--muted)">${d}</span>${act?`<button class="btn o" data-a="go" data-v="fallx">Öffnen</button>`:''}</div>`;
   return placeholder('Missionen','Wähle eine Mission. Du kannst höchstens zwei gleichzeitig spielen.',
     `<div class="grid3">${m('Fall X – Die verschwundene Spendenkasse','Kriminalfall · Großschreibung, das/dass, Dehnung, Schärfung, Zeitformen','Läuft',true)}${m('Kommasetzung mit Komma','Wird nach Fall X freigeschaltet','Gesperrt',false)}${m('Die Schülerzeitung berichtet','Wird nach Fall X freigeschaltet','Gesperrt',false)}</div>`);
@@ -610,11 +620,6 @@ function vTraining(){
   return placeholder('Training','Hier trainierst du mit Coach Hansen – abseits der Missionen.',
     `<div class="coachtip" style="margin:0"><div class="coachface">${coachSvg()}</div><div><small>COACH HANSEN</small><div style="font-size:16px">„Das Training öffnet, sobald du die ersten Aufgaben gespielt hast.“</div></div></div><div class="grid3">${t('Aufwärmen','Leichte Aufgaben zum Einstieg')}${t('Torschusstraining','Übt gezielt deine Fehler')}${t('Elfmeterschießen','Zeitrunde: jede richtige Antwort ein Tor')}</div>`);
 }
-function vCity(){
-  return placeholder('Zeltstadt 8c','Hier baut eure Klasse gemeinsam. Ein kleiner Teil eurer Münzen fließt in die Stadtkasse.',
-    `<div class="panel" style="display:flex;gap:20px;align-items:center;flex-wrap:wrap"><div style="width:220px">${TENT.replace('class="house-svg"','style="width:100%"')}</div><div style="flex:1;min-width:240px;display:flex;flex-direction:column;gap:8px"><b class="h" style="font-size:22px">Nächstes Gebäude: Kino</b><div class="bar"><div style="width:12%"></div></div><span style="color:var(--muted)">Die Klassenstadt ist nicht Teil der Demo.</span></div></div>`);
-}
-
 // ---------- warm-up task (tutorial) ----------
 const WARM = [
   {q:'Tippe das Nomen an.', words:['Der','Ball','ist','rund','.'], ok:[1]},
@@ -645,7 +650,7 @@ function tutorialLayer(){
 }
 function tutorialModal(){
   if (S.tut===0) modal(`<div style="display:flex;gap:16px;align-items:center"><div class="coachface" style="width:96px;height:96px">${coachSvg()}</div><h2 class="h">Hi, ich bin Coach Hansen!</h2></div><p>Willkommen bei <b>LEG</b>. Ich zeige dir in drei Minuten, wie alles funktioniert. Los geht’s!</p><button class="btn o big" data-a="tut">Los geht’s</button>`);
-  else if (S.tut===1) modal(`<h2 class="h">Dein Passwort</h2><p>In der echten Version meldest du dich mit deiner Player-Nummer an und legst hier dein <b>eigenes Passwort</b> fest. Damit kannst du auf jedem Gerät weiterspielen.</p><p style="color:var(--muted)">In der Demo überspringen wir diesen Schritt.</p><button class="btn o big" data-a="tut">Weiter</button>`);
+  else if (S.tut===1) modal(`<h2 class="h">Dein Passwort</h2><p>${APP?'Ab jetzt meldest du dich mit deiner <b>Kennung</b> und deinem <b>eigenen Passwort</b> an. Damit kannst du auf jedem iPad weiterspielen – dein Fortschritt wird gespeichert.':'In der echten Version meldest du dich mit deiner Player-Nummer an und legst hier dein <b>eigenes Passwort</b> fest. Damit kannst du auf jedem Gerät weiterspielen.'}</p>${APP?'<p style="color:var(--muted)">Dein eigenes Passwort hast du schon festgelegt. Gut so!</p>':'<p style="color:var(--muted)">In der Demo überspringen wir diesen Schritt.</p>'}<button class="btn o big" data-a="tut">Weiter</button>`);
 }
 
 // ================= MISSIONEN: Fall X (Kapitel 1+2, Sidequest Brandt) + Satz der Woche =================
@@ -805,6 +810,7 @@ function introScreen(T){
 // ---------- task renderer ----------
 function vTask(k, header){
   prepTask(k);
+  if (!ui.t0) ui.t0 = Date.now();
   const T = TASKS[k]; ui.k = k;
   if (!ui.started && !T.noIntro) return header + introScreen(T);
   const ch = chapterOf(k);
@@ -916,11 +922,11 @@ function vTask(k, header){
   const isItems = ['choice','suffix','comma','slots','gaps','kblist'].includes(T.type) || (T.type==='order' && !T.umstell);
   const lastItem = !isItems || (ui.i||0) >= (T.items.length-1);
   let btn = '';
-  if (T.type==='order' && !ui.done && ui.phase!=='kb') btn = `${T.unit==='Liste'?'':'<button class="btn big" data-a="ohint">Hilfe</button> '}<button class="btn big" data-a="oundo" ${(ui.ans||[]).length?'':'disabled'}>↩ Rückgängig</button> <button class="btn big" data-a="oclear" ${(ui.ans||[]).length>1?'':'disabled'}>Alles löschen</button> <button class="btn o big" data-a="ocheck" ${(ui.ans||[]).length===(T.umstell?T.tiles:T.items[ui.i||0]).length?'':'disabled'}>Prüfen</button>`;
+  if (T.type==='order' && !ui.done && ui.phase!=='kb') btn = `${T.unit==='Liste'||!helpOn()?'':'<button class="btn big" data-a="ohint">Hilfe</button> '}<button class="btn big" data-a="oundo" ${(ui.ans||[]).length?'':'disabled'}>↩ Rückgängig</button> <button class="btn big" data-a="oclear" ${(ui.ans||[]).length>1?'':'disabled'}>Alles löschen</button> <button class="btn o big" data-a="ocheck" ${(ui.ans||[]).length===(T.umstell?T.tiles:T.items[ui.i||0]).length?'':'disabled'}>Prüfen</button>`;
   else if (ui.done || ui.doneKb) btn = `<button class="btn o big" data-a="tnext">${lastItem ? 'Fertig' : 'Nächstes'}</button>`;
   else if (T.type==='split' && ui.uh) btn = ui.uh>2 ? `<button class="btn o big" data-a="uhClose">Zurück zur Aufgabe</button>` : ui.uhOk ? `<button class="btn o big" data-a="uhNext">Weiter</button>` : `<button class="btn o big" data-a="uhCheck" ${(ui.uhSel||[]).length?'':'disabled'}>Prüfen</button>`;
   else if (T.type==='split') btn = `<button class="btn big" data-a="uhStart">Hilfe</button> <button class="btn o big" data-a="tcheck">Prüfen</button>`;
-  else if (multi && ['tapset','fix','capall'].includes(T.type)) btn = `<button class="btn big" data-a="thint">Hilfe</button> <button class="btn o big" data-a="tcheck" ${(ui.sel||[]).length?'':'disabled'}>Prüfen</button>`;
+  else if (multi && ['tapset','fix','capall'].includes(T.type)) btn = `${helpOn()?'<button class="btn big" data-a="thint">Hilfe</button> ':''}<button class="btn o big" data-a="tcheck" ${(ui.sel||[]).length?'':'disabled'}>Prüfen</button>`;
   else if (multi) btn = `<button class="btn o big" data-a="tcheck" ${(T.type==='split'||T.type==='cloze'||(ui.sel||[]).length)?'':'disabled'}>Prüfen</button>`;
   else if (T.type==='gaps') btn = `<button class="btn o big" data-a="tgcheck" ${(ui.gsel||[]).length||T.allowNone?'':'disabled'}>Prüfen</button>`;
   else if (T.type==='kblist' && !ui.phase) btn = `<button class="btn o big" data-a="tkbcover">Verdecken und schreiben</button>`;
@@ -931,10 +937,18 @@ function vTask(k, header){
     <div class="fb" id="fb">${ui.fb||''}</div>
     <div style="display:flex;gap:12px">${btn}</div></div>`;
 }
+const TOPIC = {t1:'Wortarten',t2:'Großschreibung',t3:'Großschreibung',t4:'Großschreibung',t5:'Großschreibung',
+  u1:'das/dass',u2:'das/dass',u3:'das/dass',u4:'das/dass',u5:'das/dass',u6:'das/dass',
+  swq:'Satzglieder',sw1:'Satzglieder',sw2:'Satzglieder',sw3:'Satzglieder',sw4:'Verben',sw5:'Verben',sw6a:'Wortarten',sw6b:'Wortarten',sw6c:'Wortarten',sw7:'Zeitformen'};
+function stT(k){ k = k||ui.k; if (!k) return null; S.stat = S.stat||{tp:{}}; S.stat.tp = S.stat.tp||{}; const t = TOPIC[k]||'Sonstiges';
+  return S.stat.tp[t] = S.stat.tp[t] || {n:0,f:0,v:0,h:0,ms:0,fw:0,b:0,e:0,t:0}; }
+function statItem(tries){ const o = stT(); if (!o) return; o.n++; o.v += Math.max(1,tries||1); if ((tries||1)<=1) o.f++; if (ui.t0) o.ms += Math.min(120000, Date.now()-ui.t0); }
+function statWrong(){ const o = stT(); if (o && ui.t0 && Date.now()-ui.t0 < 3000) o.fw++; }
+function statHint(){ const o = stT(); if (o) o.h++; }
 function rndPerm(n){ const a=[...Array(n).keys()]; if (window.__noShuffle) return a; for (let i=n-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); [a[i],a[j]]=[a[j],a[i]]; } return a; }
 let taskPrepped = null;
 function prepTask(k){
-  if (taskPrepped===k) return; taskPrepped = k; const T = TASKS[k];
+  if (taskPrepped===k) return; taskPrepped = k; const T = TASKS[k]; const so = stT(k); if (so) so.b++;
   if (!T.items || T.keepOrder || T.umstell) return;
   if (!T._orig) T._orig = T.items.slice();
   const p = rndPerm(T._orig.length); T.items = p.map(i=>T._orig[i]);
@@ -952,7 +966,7 @@ function clozeParts(T){
   while ((m=re.exec(T.text))) { out.push(T.text.slice(last,m.index)); out.push({ans:m[1]}); last=re.lastIndex; }
   out.push(T.text.slice(last)); return (T._parts=out);
 }
-function itemPts(tries){ S.st=S.st||{a:0,f:0}; S.st.a++; if (tries<=1) S.st.f++; return tries<=1 ? 2 : tries===2 ? 1 : 0; }
+function itemPts(tries){ S.st=S.st||{a:0,f:0}; S.st.a++; if (tries<=1) S.st.f++; statItem(tries); return tries<=1 ? 2 : tries===2 ? 1 : 0; }
 function shakeSent(){ document.getElementById('sent')?.classList.add('shake'); }
 function taskCheckMulti(){
   const T = TASKS[ui.k]; ui.tries = (ui.tries||0)+1;
@@ -1014,7 +1028,7 @@ function taskSingle(correct, explain){
 }
 function nextItem(){ ui = {k:ui.k, started:true, i:(ui.i||0)+1, pts:ui.pts}; render(); }
 function taskFinish(){
-  taskPrepped = null;
+  taskPrepped = null; { const so = stT(); if (so) so.e++; }
   const T = TASKS[ui.k]; const ch = chapterOf(ui.k);
   const coins = 5 + (ui.pts||0); const xp = ch ? 25 : T.side ? 20 : 15;
   if (ch) { const L = lettersOf(ch); if (!L.includes(ui.k)) L.push(ui.k); if (CH[ch].m==='zt') S.zt.step++; else S.fx.step++; } else if (T.side) { S.zt.step++; } else { S.sw.step++; }
@@ -1187,6 +1201,7 @@ function kbSubmit(){
   ui.tries = (ui.tries||0)+1;
   if (got===want) { if (T.type==='kbtask'||T.type==='kblist') ui.done=true; else ui.doneKb=true; ui.pts=(ui.pts||0)+itemPts(ui.tries)*2; ui.fb=`<span style="color:#9cf06a">Richtig: ${want}!</span>`; sGood(); render(); return; }
   sBad(); ui.kbBad=true;
+  if (T.type==='kblist') { S.kartei = S.kartei||[]; if (!S.kartei.includes(want)) S.kartei.push(want); }
   if (got.toLowerCase()===want.toLowerCase()) ui.fb = T.type==='kbtask' ? `Fast! ${T.caseHint}` : T.type==='kblist' ? 'Fast! Achte auf die Groß- und Kleinschreibung.' : 'Fast! Achte auf die Groß- und Kleinschreibung: Nomen schreibt man groß.';
   else if (T.type==='kblist' && ui.tries>=2) { ui.fb = `Noch nicht. Schau nochmal hin: <b>${want}</b>`; ui.kb=''; }
   else ui.fb = 'Das stimmt noch nicht. Versuch es nochmal.';
@@ -1201,10 +1216,10 @@ function fxEvent(a, v, b){
   }
   if (a==='swNext') { S.sw.step++; save(); ui={}; render(); return true; }
   if (a==='taskGo') { ui.started=true; render(); scrollTopMain(); return true; }
-  if (a==='tipShow') { const T=TASKS[ui.k]; modal(`<h2 class="h">Tipp</h2><div style="font-size:18px;line-height:1.55">${T.tip}</div><button class="btn o big" data-a="closeModal">Alles klar</button>`); return true; }
+  if (a==='tipShow') { const T=TASKS[ui.k]; { const so = stT(); if (so) so.t++; } modal(`<h2 class="h">Tipp</h2><div style="font-size:18px;line-height:1.55">${T.tip}</div><button class="btn o big" data-a="closeModal">Alles klar</button>`); return true; }
   if (a==='ttok') { if (ui.done) return true; const i=+v; ui.sel=ui.sel||[]; if (ui.hintI===i) ui.hintI=null; ui.sel = ui.sel.includes(i)? ui.sel.filter(x=>x!==i) : ui.sel.concat(i); ui.fb=''; render(); return true; }
   if (a==='tcheck') { taskCheckMulti(); return true; }
-  if (a==='thint') { taskHint(); return true; }
+  if (a==='thint') { statHint(); taskHint(); return true; }
   if (a==='tchoice') { const T=TASKS[ui.k], it=T.items[ui.i||0]; const corr = T.opts5 ? it[1] : it[2]; taskSingle((+v)===corr, T.explain ? T.explain(it) : `„${it[0]}“ ist ${['das Subjekt','das Prädikat','das Akkusativobjekt','die adverbiale Bestimmung der Zeit','die adverbiale Bestimmung des Ortes'][corr]}.`); return true; }
   if (a==='tgsel') { if (ui.done) return true; const g=+v; ui.gsel=ui.gsel||[]; ui.gsel = ui.gsel.includes(g)? ui.gsel.filter(x=>x!==g) : ui.gsel.concat(g); ui.flashG=null; ui.fb=''; render(); return true; }
   if (a==='tgcheck') { const T=TASKS[ui.k], it=T.items[ui.i||0]; const a1=(ui.gsel||[]).slice().sort((x,y)=>x-y).join(','), a2=it.ans.slice().sort((x,y)=>x-y).join(',');
@@ -1232,8 +1247,8 @@ function fxEvent(a, v, b){
   }
   if (a==='otile') { ui.ans.push(+v); ui.fb=''; render(); return true; }
   if (a==='oclear') { ui.ans=[]; ui.fb=''; render(); return true; }
-  if (a==='ohint') { orderHint(); return true; }
-  if (a==='uhStart') { ui.uh=1; ui.uhSel=[]; ui.uhOk=false; ui.fb=''; ui.hints=(ui.hints||0)+1; render(); scrollTopMain(); return true; }
+  if (a==='ohint') { statHint(); orderHint(); return true; }
+  if (a==='uhStart') { statHint(); ui.uh=1; ui.uhSel=[]; ui.uhOk=false; ui.fb=''; ui.hints=(ui.hints||0)+1; render(); scrollTopMain(); return true; }
   if (a==='uhTok') { const j=+v; ui.uhSel=ui.uhSel||[]; ui.uhSel = ui.uhSel.includes(j)? ui.uhSel.filter(x=>x!==j) : ui.uhSel.concat(j); ui.fb=''; render(); return true; }
   if (a==='uhCheck') { const ok = ui.uh===1 ? [0,1] : [0,1,2]; const s=(ui.uhSel||[]).slice().sort((x,y)=>x-y).join(',');
     if (s===ok.join(',')) { ui.uhOk=true; sGood(); ui.fb=`<span style="color:#9cf06a">Richtig! „${ui.uh===1?'jeden Tag':'in der Bibliothek'}“ ist zusammen gewandert.</span>`; }
@@ -1288,7 +1303,7 @@ function fxEvent(a, v, b){
     if (ui.gfound.length===SIDE_BRANDT.grid.length) { S.fx.side.brandt=true; reward(5+Math.max(0,10-(ui.tries||0)), 40); }
     render(); return true;
   }
-  if (a==='susp') { S.fx.susp = S.fx.susp===v ? null : v; save(); render(); return true; }
+  if (a==='susp') { if (S.fx.susp && S.fx.susp!==v) S.fx.suspWechsel=(S.fx.suspWechsel||0)+1; S.fx.susp = S.fx.susp===v ? null : v; save(); render(); return true; }
   if (a==='closeModalR') { closeModal(); render(); scrollTopMain(); return true; }
   return false;
 }
@@ -1408,6 +1423,9 @@ Object.assign(TASKS, {
         items:[['ziemlich','Die Kasse war ___ schwer.'],['wirklich','Mila ist ___ stolz auf ihren Artikel.'],['endlich','Das Geld ist ___ wieder da.'],['natürlich','Frau Lamprecht hat das ___ nicht böse gemeint.']]},
 });
 
+Object.assign(TOPIC, {z1:'Großschreibung',z2:'Großschreibung',z3:'Wortarten',z4:'Merkwörter',z5:'Großschreibung',sb1:'Zeitformen',sb2:'Sonstiges',
+  z6:'das/dass',z7:'Wörtliche Rede',z8:'Wörtliche Rede',z9:'das/dass',z10:'das/dass',sk1:'Alphabet',sk2:'Rechtschreibstrategien',
+  z11:'Kommasetzung',z12:'Zeitformen',z13:'Großschreibung',z14:'Wortbildung',z15:'Merkwörter'});
 const ztStep = () => ZT_STEPS[S.zt.step] || 'zdone';
 function ztInit(){
   S.zt = Object.assign({step:0, letters:[], chapter:0, quotes:[]}, S.zt||{});
@@ -1495,7 +1513,7 @@ function vPaper(){
       <div style="width:240px;display:flex;flex-direction:column;gap:6px"><div style="height:228px;border:2px solid #1b1b1f;overflow:hidden">${DOG}</div><span style="font-size:13px;font-style:italic">Komma, der neue Schulhund aus dem Tierheim. Foto: Herr Okafor</span>
         <div style="border:2px solid #1b1b1f;padding:10px 12px;margin-top:8px;font-family:Inter,sans-serif"><b style="font-size:14px">SPENDE FÜR DAS TIERHEIM</b><div style="font-size:28px;font-weight:800">1.340 €</div><span style="font-size:13px">1.240 € vom Basar + 100 € von Frau Lamprecht</span></div></div>
     </div>
-    <div style="border-top:1px solid #1b1b1f;margin-top:14px;padding-top:10px;display:flex;gap:12px;align-items:center;font-family:Inter,sans-serif;font-size:14px">${me}<span><b>Mitarbeit an dieser Ausgabe:</b> Player #1 (Klasse 8) · Text: Mila · Redaktion: Herr Okafor</span></div>
+    <div style="border-top:1px solid #1b1b1f;margin-top:14px;padding-top:10px;display:flex;gap:12px;align-items:center;font-family:Inter,sans-serif;font-size:14px">${me}<span><b>Mitarbeit an dieser Ausgabe:</b> Player #${myNr()}${KLASSE?' (Klasse 8)':''} · Text: Mila · Redaktion: Herr Okafor</span></div>
   </div>`;
 }
 function ztEvent(a, v){
@@ -1529,9 +1547,498 @@ function badgeRow(){
     <div style="display:flex;gap:18px;flex-wrap:wrap">${BADGES.map(b=>{ const got=S.badges.includes(b.k); return `<div style="display:flex;flex-direction:column;align-items:center;gap:6px;width:120px;text-align:center">${patchSvg(b.k, got, 84)}<span style="font-size:14px;${got?'':'color:var(--muted)'}">${b.name}</span></div>`; }).join('')}</div></div>`;
 }
 
+// Isometric SVG toolkit for LEG teaser images
+const I_INK = '#1b1b1f';
+const I_f = (n) => n.toFixed(1);
+
+function I_hex2rgb(h){h=h.replace('#','');return [0,2,4].map(i=>parseInt(h.substr(i,2),16));}
+function I_rgb2hex(a){return '#'+a.map(v=>Math.max(0,Math.min(255,Math.round(v))).toString(16).padStart(2,'0')).join('');}
+function I_shade(h,k){const c=I_hex2rgb(h);return I_rgb2hex(k<0?c.map(v=>v*(1+k)):c.map(v=>v+(255-v)*k));}
+
+class Iso {
+  constructor(ox, oy, U){ this.ox=ox; this.oy=oy; this.U=U; this.s=''; this.sw=1.6; }
+  p(x,y,z=0){ return [this.ox+(x-y)*this.U*0.866, this.oy+(x+y)*this.U*0.5 - z*this.U]; }
+  pts(a){ return a.map(q=>{const [sx,sy]=this.p(...q);return I_f(sx)+','+I_f(sy);}).join(' '); }
+  poly(a, fill, opt={}){ const sw = opt.sw ?? this.sw; const st = opt.stroke ?? I_INK;
+    this.s += `<polygon points="${this.pts(a)}" fill="${fill}" stroke="${st}" stroke-width="${sw}" stroke-linejoin="round"${opt.op?` opacity="${opt.op}"`:''}/>`; }
+  line(a,b,col=I_INK,w=1.2,op=1){ const [x1,y1]=this.p(...a),[x2,y2]=this.p(...b);
+    this.s += `<line x1="${I_f(x1)}" y1="${I_f(y1)}" x2="${I_f(x2)}" y2="${I_f(y2)}" stroke="${col}" stroke-width="${w}" stroke-linecap="round" opacity="${op}"/>`; }
+  raw(t){ this.s += t; }
+
+  // box with base color; top lighter, left base, right darker
+  box(x,y,z,w,d,h,col,opt={}){
+    const top = opt.top ?? I_shade(col,0.18), left = opt.left ?? col, right = opt.right ?? I_shade(col,-0.18);
+    this.poly([[x,y+d,z],[x+w,y+d,z],[x+w,y+d,z+h],[x,y+d,z+h]], left, opt);
+    this.poly([[x+w,y,z],[x+w,y+d,z],[x+w,y+d,z+h],[x+w,y,z+h]], right, opt);
+    if(!opt.noTop) this.poly([[x,y,z+h],[x+w,y,z+h],[x+w,y+d,z+h],[x,y+d,z+h]], top, opt);
+  }
+  // horizontal stripes on faces (planks / stone rows)
+  stripesL(x,y,z,w,h,n,col,op=0.5){ for(let i=1;i<n;i++){const zz=z+h*i/n; this.line([x,y,zz],[x+w,y,zz],col,1,op);} }
+  stripesR(x,y,z,d,h,n,col,op=0.5){ for(let i=1;i<n;i++){const zz=z+h*i/n; this.line([x,y,zz],[x,y+d,zz],col,1,op);} }
+  bricksL(x,y,z,w,h,rows,cols,col){ for(let r=0;r<rows;r++){const z0=z+h*r/rows,z1=z+h*(r+1)/rows; if(r>0)this.line([x,y,z0],[x+w,y,z0],col,1,0.45);
+      for(let c=0;c<=cols;c++){const xx=x+w*(c+(r%2?0.5:0))/cols; if(xx>x+0.05&&xx<x+w-0.05)this.line([xx,y,z0],[xx,y,z1],col,1,0.45);} } }
+  bricksR(x,y,z,d,h,rows,cols,col){ for(let r=0;r<rows;r++){const z0=z+h*r/rows,z1=z+h*(r+1)/rows; if(r>0)this.line([x,y,z0],[x,y+d,z0],col,1,0.45);
+      for(let c=0;c<=cols;c++){const yy=y+d*(c+(r%2?0.5:0))/cols; if(yy>y+0.05&&yy<y+d-0.05)this.line([x,yy,z0],[x,yy,z1],col,1,0.45);} } }
+
+  // window on left face (plane y=Y), spanning x a..a+ww, z b..b+wh
+  winL(X,Y,Z,ww,wh,opt={}){ const fr=opt.frame??'#f4efe6', gl=opt.glass??'#7cc6ee';
+    this.poly([[X,Y,Z],[X+ww,Y,Z],[X+ww,Y,Z+wh],[X,Y,Z+wh]], fr, {sw:1.3});
+    const m=Math.min(ww,wh)*0.14;
+    this.poly([[X+m,Y,Z+m],[X+ww-m,Y,Z+m],[X+ww-m,Y,Z+wh-m],[X+m,Y,Z+wh-m]], gl, {sw:1});
+    if(!opt.noCross){ this.line([X+ww/2,Y,Z+m],[X+ww/2,Y,Z+wh-m],fr,1.6); this.line([X+m,Y,Z+wh/2],[X+ww-m,Y,Z+wh/2],fr,1.6); }
+    this.line([X+m+ww*0.12,Y,Z+wh-m-wh*0.12],[X+m+ww*0.3,Y,Z+wh-m-wh*0.3],'#ffffff',1.6,0.8);
+    if(opt.sill) this.box(X-0.05,Y,Z-0.08,ww+0.1,0.12,0.08,'#e8e1d4',{sw:0.8});
+  }
+  winR(X,Y,Z,dd,wh,opt={}){ const fr=opt.frame??'#f4efe6', gl=opt.glass??'#6bb4dc';
+    this.poly([[X,Y,Z],[X,Y+dd,Z],[X,Y+dd,Z+wh],[X,Y,Z+wh]], fr, {sw:1.3});
+    const m=Math.min(dd,wh)*0.14;
+    this.poly([[X,Y+m,Z+m],[X,Y+dd-m,Z+m],[X,Y+dd-m,Z+wh-m],[X,Y+m,Z+wh-m]], gl, {sw:1});
+    if(!opt.noCross){ this.line([X,Y+dd/2,Z+m],[X,Y+dd/2,Z+wh-m],fr,1.6); this.line([X,Y+m,Z+wh/2],[X,Y+dd-m,Z+wh/2],fr,1.6); }
+    this.line([X,Y+m+dd*0.12,Z+wh-m-wh*0.12],[X,Y+m+dd*0.3,Z+wh-m-wh*0.3],'#ffffff',1.6,0.8);
+  }
+  doorL(X,Y,Z,ww,wh,col){ this.poly([[X,Y,Z],[X+ww,Y,Z],[X+ww,Y,Z+wh],[X,Y,Z+wh]], col, {sw:1.4});
+    this.poly([[X+ww*0.15,Y,Z+wh*0.55],[X+ww*0.85,Y,Z+wh*0.55],[X+ww*0.85,Y,Z+wh*0.88],[X+ww*0.15,Y,Z+wh*0.88]], I_shade(col,-0.15), {sw:0.9});
+    const [hx,hy]=this.p(X+ww*0.8,Y,Z+wh*0.45); this.raw(`<circle cx="${I_f(hx)}" cy="${I_f(hy)}" r="${I_f(this.U*0.07)}" fill="#e3b341" stroke="${I_INK}" stroke-width="0.8"/>`); }
+  doorR(X,Y,Z,dd,wh,col){ this.poly([[X,Y,Z],[X,Y+dd,Z],[X,Y+dd,Z+wh],[X,Y,Z+wh]], col, {sw:1.4});
+    const [hx,hy]=this.p(X,Y+dd*0.2,Z+wh*0.45); this.raw(`<circle cx="${I_f(hx)}" cy="${I_f(hy)}" r="${I_f(this.U*0.07)}" fill="#e3b341" stroke="${I_INK}" stroke-width="0.8"/>`); }
+
+  // gable roof, ridge along x
+  roofX(x,y,z,w,d,rh,col,wall,o=0.3){
+    const rm=y+d/2;
+    this.poly([[x-o,y-o,z],[x+w+o,y-o,z],[x+w+o,rm,z+rh],[x-o,rm,z+rh]], I_shade(col,-0.25));
+    this.poly([[x+w,y,z],[x+w,y+d,z],[x+w,rm,z+rh]], I_shade(wall,-0.18));
+    this.poly([[x-o,rm,z+rh],[x+w+o,rm,z+rh],[x+w+o,y+d+o,z],[x-o,y+d+o,z]], col);
+    // tile rows
+    for(let i=1;i<5;i++){const t=i/5; this.line([x-o,rm+(y+d+o-rm)*t,z+rh*(1-t)],[x+w+o,rm+(y+d+o-rm)*t,z+rh*(1-t)],I_shade(col,-0.3),1,0.6);}
+    // gable edge trim
+    this.poly([[x+w+o,y-o,z],[x+w+o,rm,z+rh],[x+w+o,y+d+o,z],[x+w+o+0.001,y+d+o,z]], 'none',{sw:2});
+  }
+  // gable roof, ridge along y
+  roofY(x,y,z,w,d,rh,col,wall,o=0.3){
+    const rm=x+w/2;
+    this.poly([[x-o,y-o,z],[x-o,y+d+o,z],[rm,y+d+o,z+rh],[rm,y-o,z+rh]], I_shade(col,-0.25));
+    this.poly([[x,y+d,z],[x+w,y+d,z],[rm,y+d,z+rh]], wall);
+    this.poly([[rm,y-o,z+rh],[rm,y+d+o,z+rh],[x+w+o,y+d+o,z],[x+w+o,y-o,z]], I_shade(col,-0.12));
+    for(let i=1;i<5;i++){const t=i/5; this.line([rm+(x+w+o-rm)*t,y-o,z+rh*(1-t)],[rm+(x+w+o-rm)*t,y+d+o,z+rh*(1-t)],I_shade(col,-0.35),1,0.6);}
+  }
+  ground(N,M,grass='#8dd16b',dirt='#a9744a',t=0.7){
+    this.box(0,0,-t,N,M,t,dirt,{top:grass,left:I_shade(dirt,0.05),right:I_shade(dirt,-0.15)});
+    // grass lip
+    this.poly([[0,M,0],[N,M,0],[N,M,-0.18],[0,M,-0.18]], '#6fb54f',{sw:0});
+    this.poly([[N,0,0],[N,M,0],[N,M,-0.18],[N,0,-0.18]], '#5fa043',{sw:0});
+    this.line([0,M,0],[N,M,0]); this.line([N,0,0],[N,M,0]);
+  }
+  flat(a,col,opt={}){ this.poly(a.map(q=>[q[0],q[1],q[2]??0.01]), col, opt); }
+  tree(x,y,size=1,col='#4f9f46'){
+    this.box(x-0.12*size,y-0.12*size,0,0.24*size,0.24*size,0.9*size,'#8a5a36',{sw:1.2});
+    const [cx,cy]=this.p(x,y,0.9*size+0.75*size); const r=this.U*0.85*size;
+    this.raw(`<ellipse cx="${I_f(cx+3)}" cy="${I_f(this.p(x,y,0)[1]+2)}" rx="${I_f(r*0.9)}" ry="${I_f(r*0.4)}" fill="#000" opacity="0.13"/>`);
+    this.raw(`<circle cx="${I_f(cx)}" cy="${I_f(cy)}" r="${I_f(r)}" fill="${col}" stroke="${I_INK}" stroke-width="1.6"/>`);
+    this.raw(`<circle cx="${I_f(cx-r*0.55)}" cy="${I_f(cy+r*0.35)}" r="${I_f(r*0.62)}" fill="${col}" stroke="${I_INK}" stroke-width="1.6"/>`);
+    this.raw(`<circle cx="${I_f(cx+r*0.55)}" cy="${I_f(cy+r*0.35)}" r="${I_f(r*0.62)}" fill="${I_shade(col,-0.15)}" stroke="${I_INK}" stroke-width="1.6"/>`);
+    this.raw(`<circle cx="${I_f(cx-r*0.3)}" cy="${I_f(cy-r*0.35)}" r="${I_f(r*0.32)}" fill="${I_shade(col,0.3)}" opacity="0.8"/>`);
+  }
+  pine(x,y,size=1){
+    this.box(x-0.1,y-0.1,0,0.2,0.2,0.5*size,'#8a5a36',{sw:1.1});
+    for(let i=0;i<3;i++){const [cx,cy]=this.p(x,y,0.5*size+i*0.55*size); const w=this.U*(0.95-i*0.22)*size, h=this.U*0.95*size;
+      this.raw(`<polygon points="${I_f(cx-w)},${I_f(cy)} ${I_f(cx)},${I_f(cy-h)} ${I_f(cx+w)},${I_f(cy)}" fill="${i%2?'#3f8a4a':'#367d40'}" stroke="${I_INK}" stroke-width="1.5" stroke-linejoin="round"/>`);}
+  }
+  bush(x,y,r=0.5,col='#5aa84a',flowers=null){
+    const [cx,cy]=this.p(x,y,r*0.6); const R=this.U*r;
+    this.raw(`<ellipse cx="${I_f(cx)}" cy="${I_f(cy)}" rx="${I_f(R*1.2)}" ry="${I_f(R*0.85)}" fill="${col}" stroke="${I_INK}" stroke-width="1.4"/>`);
+    this.raw(`<ellipse cx="${I_f(cx-R*0.35)}" cy="${I_f(cy-R*0.3)}" rx="${I_f(R*0.45)}" ry="${I_f(R*0.3)}" fill="${I_shade(col,0.3)}" opacity="0.7"/>`);
+    if(flowers){ for(let i=0;i<5;i++){const a=i*1.3; this.raw(`<circle cx="${I_f(cx+Math.cos(a)*R*0.7)}" cy="${I_f(cy+Math.sin(a)*R*0.45)}" r="${I_f(this.U*0.08)}" fill="${flowers}" stroke="${I_INK}" stroke-width="0.6"/>`);} }
+  }
+  fenceAlongX(x0,x1,y,h=0.55,col='#f2ead8'){ const n=Math.round((x1-x0)/0.5);
+    for(let i=0;i<=n;i++){const x=x0+(x1-x0)*i/n; this.box(x-0.05,y-0.05,0,0.1,0.1,h,col,{sw:0.9});}
+    this.box(x0,y-0.03,h*0.45,x1-x0,0.06,0.08,col,{sw:0.8}); this.box(x0,y-0.03,h*0.8,x1-x0,0.06,0.08,col,{sw:0.8}); }
+  fenceAlongY(y0,y1,x,h=0.55,col='#f2ead8'){ const n=Math.round((y1-y0)/0.5);
+    for(let i=0;i<=n;i++){const y=y0+(y1-y0)*i/n; this.box(x-0.05,y-0.05,0,0.1,0.1,h,col,{sw:0.9});}
+    this.box(x-0.03,y0,h*0.45,0.06,y1-y0,0.08,col,{sw:0.8}); this.box(x-0.03,y0,h*0.8,0.06,y1-y0,0.08,col,{sw:0.8}); }
+  flowersAt(list){ for(const [x,y,c] of list){const [cx,cy]=this.p(x,y,0.12); this.raw(`<circle cx="${I_f(cx)}" cy="${I_f(cy)}" r="${I_f(this.U*0.11)}" fill="${c}" stroke="${I_INK}" stroke-width="0.7"/><circle cx="${I_f(cx)}" cy="${I_f(cy)}" r="${I_f(this.U*0.04)}" fill="#ffe066"/>`);} }
+  path(a,col='#d9c7a3'){ this.flat(a,col,{sw:1.2}); }
+  stones(list){ for(const [x,y] of list){const [cx,cy]=this.p(x,y,0.02); this.raw(`<ellipse cx="${I_f(cx)}" cy="${I_f(cy)}" rx="${I_f(this.U*0.28)}" ry="${I_f(this.U*0.15)}" fill="#cfc6b8" stroke="${I_INK}" stroke-width="1"/>`);} }
+  car(x,y,col='#e0413a',dir='x'){
+    // body along x
+    const L=2.2,W=1.1;
+    const sh=this.p(x+L/2,y+W/2,0); this.raw(`<ellipse cx="${I_f(sh[0])}" cy="${I_f(sh[1]+3)}" rx="${I_f(this.U*1.5)}" ry="${I_f(this.U*0.6)}" fill="#000" opacity="0.15"/>`);
+    // wheels (on left face side y+W and right x+L side)
+    const wheel=(px,py,pz)=>{const [cx,cy]=this.p(px,py,pz); this.raw(`<ellipse cx="${I_f(cx)}" cy="${I_f(cy)}" rx="${I_f(this.U*0.26)}" ry="${I_f(this.U*0.3)}" fill="#26262b" stroke="${I_INK}" stroke-width="1.2"/><ellipse cx="${I_f(cx)}" cy="${I_f(cy)}" rx="${I_f(this.U*0.11)}" ry="${I_f(this.U*0.13)}" fill="#bfc4cc"/>`);};
+    this.box(x,y,0.25,L,W,0.45,col,{sw:1.5});
+    wheel(x+0.5,y+W+0.01,0.28); wheel(x+L-0.5,y+W+0.01,0.28);
+    // cabin
+    this.poly([[x+0.55,y+W-0.05,0.7],[x+1.75,y+W-0.05,0.7],[x+1.5,y+W-0.12,1.12],[x+0.75,y+W-0.12,1.12]], '#9fd6f2',{sw:1.3});
+    this.poly([[x+1.75,y+0.05,0.7],[x+1.75,y+W-0.05,0.7],[x+1.5,y+W-0.12,1.12],[x+1.5,y+0.12,1.12]], '#7cc0e6',{sw:1.3});
+    this.poly([[x+0.75,y+0.12,1.12],[x+1.5,y+0.12,1.12],[x+1.5,y+W-0.12,1.12],[x+0.75,y+W-0.12,1.12]], I_shade(col,0.2),{sw:1.3});
+    // lights
+    this.poly([[x+L,y+0.12,0.5],[x+L,y+0.35,0.5],[x+L,y+0.35,0.6],[x+L,y+0.12,0.6]], '#fff3b0',{sw:0.8});
+    this.poly([[x+L,y+W-0.35,0.5],[x+L,y+W-0.12,0.5],[x+L,y+W-0.12,0.6],[x+L,y+W-0.35,0.6]], '#fff3b0',{sw:0.8});
+  }
+}
+
+
+// ================= Die Stadt =================
+// Ziele der Stadtkasse (Reihenfolge laut Planung). Kosten pro Ziel: Standard 75 Münzen pro Kind (mind. 300).
+const CITY_GOALS = [
+  {k:'kino', n:'Kino', b:'eine Filmstunde'},
+  {k:'spielhalle', n:'Spielhalle', b:'eine Spielestunde'},
+  {k:'bolz', n:'Bolzplatz', b:'eine Unterrichtsstunde draußen'},
+  {k:'sport', n:'Sportplatz', b:'ein Klassenspiel draußen'},
+  {k:'tribuene', n:'Tribüne', b:'eine Sportstunde nach Wunsch'},
+  {k:'stadion', n:'Stadion', b:'ein Klassenturnier'},
+  {k:'eis', n:'Eisdiele', b:'Eis für alle'}
+];
+function cityGoals(einst, anzahl){
+  const def = Math.max(300, 75 * Math.max(1, anzahl||1)), own = (einst && einst.ziele) || [];
+  return CITY_GOALS.map((g,i) => { const o = own.find(x=>x.k===g.k) || {};
+    return Object.assign({}, g, {kosten: +o.kosten || def, b: o.belohnung || g.b, eingeloest: !!o.eingeloest}); });
+}
+function cityStatus(goals, kasse){
+  let rest = kasse, built = 0;
+  for (const g of goals) { if (rest >= g.kosten) { rest -= g.kosten; built++; } else break; }
+  const next = goals[built] || null;
+  return {built, next, rest, pct: next ? Math.min(100, Math.round(rest / next.kosten * 100)) : 100};
+}
+const TENT_COLS = ['#e2733a','#3fa58a','#f2c230','#7b4bc4','#e0413a','#2f6fd6','#d94f8a','#5aa84a'];
+
+function cityMapSvg(o){
+  // o: {haeuser:[1..6], meins:index|-1, built:n, pct, nextKey, name}
+  const N = o.haeuser.length, C = 6, R = Math.max(4, Math.ceil((N + 11) / C));
+  const CS = 3.2, RW = 1.3;               // Zellgröße, Straßenbreite
+  const colX = c => c*CS + (c>=3 ? RW : 0);
+  const rowsBefore = r => Math.floor(r/2);  // nach jeder 2. Reihe eine Straße
+  const rowY = r => r*CS + rowsBefore(r)*RW;
+  const NX = colX(C-1)+CS, NY = rowY(R-1)+CS;
+  const U = 30, g = new Iso(0, 0, U);
+  // Sonderflächen (Reihe, Spalte)
+  const spec = {statue:[2,2], kino:[2,3], spielhalle:[3,2], eis:[3,3], sport:[0,4]};
+  const taken = new Set(['2,2','2,3','3,2','3,3','0,4','0,5','1,4','1,5']);
+  const cells = []; for (let r=0;r<R;r++) for (let c=0;c<C;c++) if (!taken.has(r+','+c)) cells.push([r,c]);
+  // Häuser von der Mitte nach außen verteilen
+  const mid = [2.5, 2.5]; cells.sort((a,b)=>Math.hypot(a[0]-mid[0],a[1]-mid[1])-Math.hypot(b[0]-mid[0],b[1]-mid[1]));
+  g.ground(NX, NY, '#8dd16b');
+  // Straßen
+  const road = '#9aa3ad';
+  g.flat([[colX(2)+CS,0,0.01],[colX(3),0,0.01],[colX(3),NY,0.01],[colX(2)+CS,NY,0.01]], road, {sw:1.2});
+  for (let r=1;r<R;r++) if (r%2===0) { const y0 = rowY(r)-RW; g.flat([[0,y0,0.01],[NX,y0,0.01],[NX,y0+RW,0.01],[0,y0+RW,0.01]], road, {sw:1.2});
+    for (let x=0.4;x<NX;x+=1.4) { if (x>colX(2)+CS-0.6 && x<colX(3)+0.2) continue; g.line([x,y0+RW/2,0.02],[x+0.6,y0+RW/2,0.02],'#f4f1e8',2); } }
+  for (let y=0.4;y<NY;y+=1.4) g.line([colX(2)+CS+RW/2,y,0.02],[colX(2)+CS+RW/2,y+0.6,0.02],'#f4f1e8',2);
+  const items = [];
+  const at = (r,c) => [colX(c), rowY(r)];
+  o.haeuser.forEach((lvl, i) => { if (!cells[i]) return; const [x,y] = at(...cells[i]); items.push({x,y,draw:()=>{ if (i===o.meins) g.flat([[x+0.2,y+0.2,0.02],[x+CS-0.2,y+0.2,0.02],[x+CS-0.2,y+CS-0.2,0.02],[x+0.2,y+CS-0.2,0.02]],'#c6ff3d',{sw:2.2}); house(lvl, x+0.6, y+0.6, i); }, mine: i===o.meins, info:'h:'+i}); });
+  // Bäume auf freien Flächen
+  cells.slice(N).forEach(([r,c],i) => { const [x,y] = at(r,c); items.push({x,y,draw:()=>{ if (i%3===0) g.pine(x+1.6,y+1.4,0.9); else if (i%3===1) { g.tree(x+1.2,y+1.0,0.7); g.bush(x+2.3,y+2.3,0.45); } else { g.tree(x+1.8,y+1.8,0.8,'#3f8f44'); g.flowersAt([[x+0.8,y+2.4,'#ff9ff3'],[x+1.2,y+2.6,'#ffd23f']]); } }}); });
+  // Sonderbauten
+  const order = ['kino','spielhalle','bolz','sport','tribuene','stadion','eis'];
+  const st = k => { const i = order.indexOf(k); return i < o.built ? 'fertig' : (i === o.built ? 'bau' : 'spaeter'); };
+  { const [x,y] = at(...spec.statue); items.push({x,y,draw:()=>statue(x,y), info:'statue'}); }
+  for (const k of ['kino','spielhalle','eis']) { const [x,y] = at(...spec[k]); items.push({x,y,draw:()=>special(k, st(k), x, y), info:'b:'+k}); }
+  { const [x,y] = at(...spec.sport); const lvl = ['bolz','sport','tribuene','stadion'].filter(k=>st(k)==='fertig').length;
+    const nextSport = ['bolz','sport','tribuene','stadion'].find(k=>st(k)==='bau');
+    items.push({x,y,draw:()=>sportplatz(x, y, lvl, !!nextSport), info:'sport'}); }
+  const plates = []; // Schilder gibt es nicht mehr – Infos beim Antippen
+  items.sort((a,b)=>(a.x+a.y)-(b.x+b.y)).forEach(it=>{ const st0 = g.s.length; it.draw();
+    if (it.info) g.s = g.s.slice(0, st0) + `<g class="ctap" data-a="cinfo" data-v="${it.info}">` + g.s.slice(st0) + '</g>'; });
+  // Markierung „Deine Base“ zuletzt, damit sie oben liegt
+  items.filter(it=>it.mine).forEach(it=>{ const [px,py] = g.p(it.x+1.6, it.y+1.6, 3.4);
+    g.raw(`<g class="ctap" data-a="cinfo" data-v="${it.info}"><path d="M${I_f(px)},${I_f(py+26)} l-10,-14 h20 z" fill="#c6ff3d" stroke="#1b1b1f" stroke-width="2"/><rect x="${I_f(px-72)}" y="${I_f(py-20)}" width="144" height="38" rx="10" fill="#c6ff3d" stroke="#1b1b1f" stroke-width="2.5"/><text x="${I_f(px)}" y="${I_f(py+7)}" text-anchor="middle" font-family="Inter,system-ui,sans-serif" font-weight="900" font-size="21" fill="#1b1b1f">Deine Base</text></g>`); });
+
+  // ---- Zeichenfunktionen ----
+  function house(lvl, x, y, i){
+    if (lvl<=1) { const col = TENT_COLS[i % TENT_COLS.length], x0=x+0.1, x1=x+1.9, y0=y+0.2, y1=y+1.8, ym=y+1.0, h=1.3;
+      g.poly([[x0,y0,0],[x1,y0,0],[x1,ym,h],[x0,ym,h]], I_shade(col,-0.3)); g.poly([[x1,y0,0],[x1,y1,0],[x1,ym,h]], I_shade(col,-0.15));
+      g.poly([[x1,ym-0.3,0],[x1,ym+0.3,0],[x1,ym,h*0.6]], '#3a2318'); g.poly([[x0,ym,h],[x1,ym,h],[x1,y1,0],[x0,y1,0]], col);
+      g.line([x0-0.15,ym,h+0.03],[x1+0.15,ym,h+0.03],I_INK,2); return; }
+    if (lvl===2) { const w=2.0,d=1.8,h=1.1; g.box(x,y,0,w,d,h,'#a8713f',{noTop:true}); g.stripesL(x,y+d,0,w,h,4,'#5e3a1c',0.6); g.stripesR(x+w,y,0,d,h,4,'#5e3a1c',0.6);
+      g.doorL(x+0.3,y+d,0,0.5,0.85,'#6b4223'); g.winR(x+w,y+0.5,0.4,0.7,0.5,{frame:'#e9dcc3'}); g.roofX(x,y,h,w,d,0.85,'#6f4a2e','#a8713f',0.25); return; }
+    if (lvl===3) { const w=2.1,d=1.9,h=1.3,col='#b9b3aa'; g.box(x,y,0,w,d,h,col,{noTop:true}); g.bricksL(x,y+d,0,w,h,4,4,'#6f6a63'); g.bricksR(x+w,y,0,d,h,4,4,'#6f6a63');
+      g.doorL(x+0.8,y+d,0,0.5,0.9,'#2f5d8a'); g.winL(x+0.15,y+d,0.45,0.5,0.5); g.winR(x+w,y+0.6,0.45,0.6,0.5); g.roofX(x,y,h,w,d,1.0,'#c9453a',col,0.25); return; }
+    if (lvl===4) { const w=2.0,d=1.8,h=2.2,col='#f1e3c6'; g.box(x,y,0,w,d,h,col,{noTop:true}); g.line([x,y+d,1.1],[x+w,y+d,1.1],'#c9b48e',2);
+      g.doorL(x+0.75,y+d,0,0.5,0.85,'#3c6e47'); g.winL(x+0.15,y+d,1.35,0.5,0.5); g.winL(x+1.3,y+d,1.35,0.5,0.5); g.winR(x+w,y+0.6,0.35,0.6,0.5); g.winR(x+w,y+0.6,1.35,0.6,0.5);
+      g.roofX(x,y,h,w,d,1.0,'#3e5c78',col,0.25); g.bush(x+2.4,y+2.3,0.4,'#4f9f46','#ff6b6b'); return; }
+    // 5 Villa, 6 Villa mit Pool
+    const W2=2.4,D=1.9,H=1.2,white='#f6f4ef'; g.box(x-0.1,y,0,W2,D,H,white,{noTop:true});
+    g.poly([[x+0.7,y+D,0.05],[x+W2-0.2,y+D,0.05],[x+W2-0.2,y+D,H-0.12],[x+0.7,y+D,H-0.12]],'#8fd0f0',{sw:1.2});
+    g.box(x-0.2,y-0.1,H,W2+0.2,D+0.2,0.12,'#3a3f46'); g.box(x+0.2,y+0.1,H+0.12,1.5,1.3,0.9,white,{noTop:true});
+    g.poly([[x+0.35,y+1.4,H+0.3],[x+1.55,y+1.4,H+0.3],[x+1.55,y+1.4,H+0.9],[x+0.35,y+1.4,H+0.9]],'#8fd0f0',{sw:1.1}); g.box(x+0.1,y,H+1.02,1.7,1.5,0.1,'#3a3f46');
+    if (lvl>=6) { const px=x+0.3,py=y+2.0; g.flat([[px,py,0.03],[px+2.0,py,0.03],[px+2.0,py+0.75,0.03],[px,py+0.75,0.03]],'#ffffff',{sw:1.2}); g.flat([[px+0.1,py+0.1,0.03],[px+1.9,py+0.1,0.03],[px+1.9,py+0.65,0.03],[px+0.1,py+0.65,0.03]],'#3fb6e8',{sw:1}); }
+    else g.tree(x+2.5,y+2.3,0.5,'#3f8f44');
+  }
+  function lot(x, y){ g.flat([[x+0.3,y+0.3,0.02],[x+CS-0.3,y+0.3,0.02],[x+CS-0.3,y+CS-0.3,0.02],[x+0.3,y+CS-0.3,0.02]],'#cdb98f',{sw:1}); g.box(x+1.5,y+1.5,0,0.08,0.08,0.9,'#7a5a40',{sw:0.8});
+    const [sx,sy]=g.p(x+1.55,y+1.55,1.05); g.raw(`<rect x="${I_f(sx-13)}" y="${I_f(sy-13)}" width="26" height="22" rx="3" fill="#fff" stroke="#1b1b1f" stroke-width="1.5"/><text x="${I_f(sx)}" y="${I_f(sy+4)}" text-anchor="middle" font-family="Inter,system-ui,sans-serif" font-weight="800" font-size="14" fill="#1b1b1f">?</text>`); }
+  function site(x, y){ const w=2.4,d=2.4; g.flat([[x+0.3,y+0.3,0.02],[x+0.4+w,y+0.3,0.02],[x+0.4+w,y+0.4+d,0.02],[x+0.3,y+0.4+d,0.02]],'#d8c29a',{sw:1});
+    g.box(x+0.4,y+0.4,0,w,d,0.5,'#c96a5a',{top:'#e0b0a6'}); g.bricksL(x+0.4,y+0.4+d,0,w,0.5,2,5,'#7a3a30');
+    for (const [px,py] of [[x+0.4,y+0.4+d],[x+0.4+w,y+0.4+d],[x+0.4+w,y+0.4]]) g.box(px-0.04,py-0.04,0,0.08,0.08,1.8,'#e9b23a',{sw:0.8});
+    g.line([x+0.4,y+0.4+d,1.3],[x+0.4+w,y+0.4+d,1.3],'#e9b23a',2.5); g.line([x+0.4+w,y+0.4,1.3],[x+0.4+w,y+0.4+d,1.3],'#e9b23a',2.5); }
+  function plate(x, y, t, z){ const [lx,ly]=g.p(x, y, z); plates.push(`<g><rect x="${I_f(lx-t.length*5-10)}" y="${I_f(ly-13)}" width="${I_f(t.length*10+20)}" height="24" rx="6" fill="#1b1b1f" stroke="#fff" stroke-width="1.2"/><text x="${I_f(lx)}" y="${I_f(ly+5)}" text-anchor="middle" font-family="Inter,system-ui,sans-serif" font-weight="800" font-size="14" fill="#fff">${t}</text></g>`); }
+  function label(x, y, z, t){ const [lx,ly]=g.p(x,y,z); plates.push(`<g><rect x="${I_f(lx-t.length*6.4-12)}" y="${I_f(ly-16)}" width="${I_f(t.length*12.8+24)}" height="30" rx="8" fill="#1b1b1f" stroke="#fff" stroke-width="1.5"/><text x="${I_f(lx)}" y="${I_f(ly+6)}" text-anchor="middle" font-family="Inter,system-ui,sans-serif" font-weight="800" font-size="18" fill="#fff">${t}</text></g>`); }
+  function special(k, s, x, y){
+    if (s==='spaeter') return lot(x, y);
+    if (s==='bau') return site(x, y);
+    if (k==='kino') { const w=2.5,d=2.3,h=1.6,col='#5b3a8c'; g.box(x+0.3,y+0.4,0,w,d,h,col,{top:'#3a2560'});
+      g.poly([[x+0.5,y+0.4+d,1.0],[x+0.3+w-0.2,y+0.4+d,1.0],[x+0.3+w-0.2,y+0.4+d,1.45],[x+0.5,y+0.4+d,1.45]],'#ffd23f',{sw:1.2});
+      const [tx,ty]=g.p(x+0.3+w/2,y+0.4+d,1.22); g.raw(`<text x="${I_f(tx)}" y="${I_f(ty+5)}" text-anchor="middle" font-family="Inter,system-ui,sans-serif" font-weight="900" font-size="13" fill="#5b3a8c" transform="rotate(30 ${I_f(tx)} ${I_f(ty)})">KINO</text>`);
+      g.doorL(x+1.2,y+0.4+d,0,0.7,0.85,'#e0413a'); plate(x+1.55,y+1.55,'Kino',1.65); return; }
+    if (k==='spielhalle') { const w=2.4,d=2.3,h=1.4,col='#1f6f8b'; g.box(x+0.3,y+0.4,0,w,d,h,col,{top:'#174f63'});
+      for (let i=0;i<4;i++) g.box(x+0.5+i*0.55,y+0.4+d,1.1,0.3,0.05,0.25,['#ff4fa3','#c6ff3d','#38bdf8','#ffd23f'][i],{sw:0.8});
+      g.winL(x+0.5,y+0.4+d,0.2,0.8,0.7,{glass:'#2a2433',noCross:true}); g.doorL(x+1.6,y+0.4+d,0,0.6,0.85,'#ffd23f'); plate(x+1.5,y+1.55,'Spielhalle',1.45); return; }
+    if (k==='eis') { const w=2.0,d=1.8,h=1.2,col='#fbe3ef'; g.box(x+0.5,y+0.6,0,w,d,h,col,{top:'#f0c6dc'});
+      for (let i=0;i<5;i++) g.poly([[x+0.5+i*0.4,y+0.6+d,1.05],[x+0.9+i*0.4,y+0.6+d,1.05],[x+0.9+i*0.4,y+0.95+d,0.75],[x+0.5+i*0.4,y+0.95+d,0.75]], i%2?'#ffffff':'#ff6b9a',{sw:1});
+      g.winL(x+0.7,y+0.6+d,0.1,0.9,0.55,{noCross:true}); const [cx,cy]=g.p(x+1.5,y+1.5,2.1);
+      g.raw(`<path d="M${I_f(cx-8)},${I_f(cy)} L${I_f(cx)},${I_f(cy+20)} L${I_f(cx+8)},${I_f(cy)} Z" fill="#e0a95a" stroke="#1b1b1f" stroke-width="1.5"/><circle cx="${I_f(cx)}" cy="${I_f(cy-4)}" r="9" fill="#ff9ec4" stroke="#1b1b1f" stroke-width="1.5"/>`);
+      plate(x+1.5,y+1.5,'Eisdiele',1.25); return; }
+  }
+  function sportplatz(x, y, lvl, building){
+    const w = CS*2-0.6, d = CS*2-0.6, x0 = x+0.3, y0 = y+0.3;
+    if (lvl===0 && !building) { lot(x+CS/2, y+CS/2); return; }
+    if (lvl===0) { site(x+CS/2, y+CS/2); return; }
+    g.flat([[x0,y0,0.02],[x0+w,y0,0.02],[x0+w,y0+d,0.02],[x0,y0+d,0.02]], lvl>=2 ? '#4fae4a' : '#7cc25a', {sw:1.2});
+    if (lvl>=2) { g.flat([[x0+0.3,y0+0.3,0.03],[x0+w-0.3,y0+0.3,0.03],[x0+w-0.3,y0+d-0.3,0.03],[x0+0.3,y0+d-0.3,0.03]],'none',{sw:1.5,stroke:'#ffffff'});
+      g.line([x0+w/2,y0+0.3,0.03],[x0+w/2,y0+d-0.3,0.03],'#ffffff',1.5); }
+    for (const gx of [x0+0.35, x0+w-0.35]) { g.box(gx-0.04,y0+d/2-0.5,0,0.08,0.08,0.55,'#ffffff',{sw:0.8}); g.box(gx-0.04,y0+d/2+0.45,0,0.08,0.08,0.55,'#ffffff',{sw:0.8}); g.line([gx,y0+d/2-0.5,0.55],[gx,y0+d/2+0.5,0.55],'#ffffff',2.2); }
+    if (lvl>=3) { g.box(x0+0.4, y0-0.1, 0, w-0.8, 0.5, 0.35, '#9aa3ad', {top:'#d94f4f'}); g.box(x0+0.4, y0-0.1, 0.35, w-0.8, 0.3, 0.35, '#9aa3ad', {top:'#d94f4f'}); }
+    if (lvl>=4) { g.box(x0-0.1, y0+0.4, 0, 0.5, d-0.8, 0.35, '#9aa3ad', {top:'#2f6fd6'}); g.box(x0-0.1, y0+0.4, 0.35, 0.3, d-0.8, 0.35, '#9aa3ad', {top:'#2f6fd6'}); for (const [lx,ly] of [[x0,y0],[x0+w,y0]]) { g.box(lx-0.05,ly-0.05,0,0.1,0.1,2.4,'#555',{sw:0.8}); g.box(lx-0.25,ly-0.1,2.4,0.5,0.2,0.25,'#fff8c4',{sw:0.8}); } }
+    if (building) { const [bx,by]=g.p(x0+w/2,y0+d/2,0.05); }
+    label(x0+w/2, y0+d/2, 0.05, ['','Bolzplatz','Sportplatz','Sportplatz mit Tribüne','Stadion'][lvl]);
+  }
+  function statue(x, y){
+    g.flat([[x+0.2,y+0.2,0.02],[x+CS-0.2,y+0.2,0.02],[x+CS-0.2,y+CS-0.2,0.02],[x+0.2,y+CS-0.2,0.02]],'#e6e1d7',{sw:1.1});
+    g.box(x+1.1,y+1.1,0,1.0,1.0,0.7,'#b9b3aa',{sw:1.2}); g.box(x+1.25,y+1.25,0.7,0.7,0.7,0.3,'#a8a29a',{sw:1});
+    const [sx,sy]=g.p(x+1.6,y+1.6,1.0);
+    g.raw(`<g fill="#e9b23a" stroke="#1b1b1f" stroke-width="1.5" stroke-linejoin="round"><path d="M${I_f(sx-9)},${I_f(sy)} L${I_f(sx-7)},${I_f(sy-30)} L${I_f(sx+7)},${I_f(sy-30)} L${I_f(sx+9)},${I_f(sy)} Z"/><circle cx="${I_f(sx)}" cy="${I_f(sy-38)}" r="7"/><path d="M${I_f(sx+7)},${I_f(sy-28)} L${I_f(sx+16)},${I_f(sy-46)}"/><path d="M${I_f(sx-6)},${I_f(sy-44)} l2,-7 l4,4 l4,-4 l2,7 z"/></g>`);
+    for (const [bx,by] of [[x+0.5,y+0.5],[x+2.7,y+0.5],[x+0.5,y+2.7]]) g.bush(bx,by,0.35,'#5aa84a','#ff9ff3');
+    plate(x+0.9,y+0.9,'Lord E.',0.05);
+  }
+  const pad = 30; // viewBox aus den Ecken berechnen
+  const c1 = g.p(0,NY,-0.7), c2 = g.p(NX,0,0), c3 = g.p(0,0,2.2), c4 = g.p(NX,NY,-0.7);
+  const vx = c1[0]-pad, vy = c3[1]-pad-40, vw = c2[0]-c1[0]+2*pad, vh = c4[1]-c3[1]+2*pad+40;
+  return `<svg viewBox="${I_f(vx)} ${I_f(vy)} ${I_f(vw)} ${I_f(vh)}" style="width:100%;height:auto;display:block" role="img" aria-label="Stadtkarte">${g.s}</svg>`;
+}
+
+const HAUS_NAMEN = ['Zelt','Holzhütte','Steinhaus','Stadthaus mit Garten','Villa','Villa mit Pool'];
+const cEsc = (t) => String(t==null?'':t).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+// Überschrift: „Zeltstadt 8c“ – nach der Namenswahl „Klassenstadt 8c: Name“
+function cityTitle(stadt){
+  const e = (stadt && stadt.einstellungen) || {}, kl = (e.klasse||'').trim(), nm = (e.stadtname||'').trim();
+  if (nm) return kl ? `Klassenstadt ${kl}: ${nm}` : nm;
+  return kl ? `Zeltstadt ${kl}` : (stadt ? stadt.name : 'Zeltstadt');
+}
+function cityData(){
+  // App: echte Daten vom Server; Demo/Klasse: Beispielstadt
+  if (APP && ME && ME.nachbarn) { const nb = ME.nachbarn, einst = (ME.stadt && ME.stadt.einstellungen) || {};
+    const hs = (nb.haeuser||[]).slice(); if (nb.meins >= 0) hs[nb.meins] = S.house;
+    return {name: cityTitle(ME.stadt), haeuser: hs, meins: nb.meins, kasse: nb.kasse, goals: cityGoals(einst, nb.anzahl), anzahl: nb.anzahl, beispiel: false, wahl: ME.stadt && ME.stadt.wahl}; }
+  const rnd = (i) => { let s = Math.sin(i*99.13)*10000; return s - Math.floor(s); };
+  const haeuser = Array.from({length:22}, (_,i)=> i===12 ? S.house : (rnd(i) < 0.55 ? 1 : rnd(i+3) < 0.6 ? 2 : 3));
+  const goals = cityGoals({}, 22);
+  return {name: 'Zeltstadt 8c', haeuser, meins: 12, kasse: Math.round(goals[0].kosten*0.64), goals, anzahl: 22, beispiel: true};
+}
+const datum = (t) => new Date(t).toLocaleDateString('de-DE', {weekday:'long', day:'numeric', month:'long'});
+function wahlPanel(w){
+  if (!w) return '';
+  const box = (inner) => `<div class="panel" style="display:flex;flex-direction:column;gap:10px;border-color:var(--lime)"><span style="font-size:12px;font-weight:800;letter-spacing:.12em;color:var(--lime)">NAMENSWAHL</span>${inner}</div>`;
+  if (w.phase==='vorschlag') {
+    const m = w.mein, form = `<input id="wtext" ${INP} maxlength="20" autocomplete="off" placeholder="Dein Vorschlag" style="height:52px;border-radius:12px;border:1px solid var(--line);background:var(--card2);color:var(--text);font-size:20px;padding:0 14px;width:100%;box-sizing:border-box"><button class="btn o" data-a="wSubmit">Vorschlag einreichen</button>`;
+    if (!m) return box(`<b class="h" style="font-size:20px">Wie soll eure Stadt heißen?</b><span style="color:var(--muted)">Jede und jeder darf einen Namen vorschlagen (höchstens 20 Zeichen). Eure Lehrkraft schaut sich die Vorschläge an, danach stimmt ihr ab.</span>${form}`);
+    if (m.status==='offen') return box(`<b class="h" style="font-size:20px">Dein Vorschlag: „${cEsc(m.text)}“</b><span style="color:var(--muted)">Eure Lehrkraft schaut ihn sich gerade an. Bis dahin kannst du ihn noch ändern.</span>${ui.wEdit?form:'<button class="btn" data-a="wEdit">Ändern</button>'}`);
+    if (m.status==='ok') return box(`<b class="h" style="font-size:20px">Dein Vorschlag ist dabei!</b><span style="color:var(--muted)">„${cEsc(m.text)}“ kommt in die Abstimmung. Sobald alle Vorschläge geprüft sind, geht es los.</span>`);
+    return box(`<b class="h" style="font-size:20px">Neuer Versuch?</b><span style="color:var(--muted)">„${cEsc(m.text)}“ kommt leider nicht in die Abstimmung. Du kannst einen anderen Namen vorschlagen.</span>${form}`);
+  }
+  if (w.phase==='abstimmung') {
+    if (w.stimme) { const v = w.vorschlaege.find(x=>x.id===w.stimme); return box(`<b class="h" style="font-size:20px">Danke fürs Abstimmen!</b><span style="color:var(--muted)">Deine Stimme: <b style="color:var(--text)">„${cEsc(v?v.text:'')}“</b>. Das Ergebnis gibt es am ${datum(w.ende)} – oder früher, wenn alle abgestimmt haben.</span>`); }
+    return box(`<b class="h" style="font-size:20px">Abstimmung: Wie soll eure Stadt heißen?</b><span style="color:var(--muted)">Tippe deinen Lieblingsnamen an. Du hast eine Stimme. Die Abstimmung läuft bis ${datum(w.ende)}.</span>
+      <div style="display:flex;flex-direction:column;gap:8px">${w.vorschlaege.map(v=>`<button class="btn" style="justify-content:flex-start;font-size:18px" data-a="wVote" data-v="${cEsc(v.id)}">${cEsc(v.text)}</button>`).join('')}</div>`);
+  }
+  if (w.phase==='entscheidung') return box(`<b class="h" style="font-size:20px">Die Abstimmung ist vorbei</b><span style="color:var(--muted)">Eure Lehrkraft gibt den neuen Namen bald bekannt.</span>`);
+  return '';
+}
+function wahlNotice(){
+  // einmalige Meldungen (nur App, nur nach dem Tutorial, nur wenn kein Fenster offen ist)
+  if (!APP || !ME || !ME.stadt || S.tut < 8 || document.getElementById('modal')) return;
+  const w = ME.stadt.wahl; if (!w) return; S.wahl = S.wahl || {};
+  const show = (key, html) => { S.wahl[key] = true; saveLocal(); setTimeout(()=>modal(html), 400); };
+  if (w.phase==='vorschlag' && !S.wahl['v'+w.seit]) return show('v'+w.seit, `<h2 class="h">Achtung, Bürgermeisterei!</h2><p>Der Begriff <b>„Zeltstadt“</b> ist mittlerweile nicht mehr passend – die Hälfte von euch wohnt schon in einer Holzhütte!</p><p>Eure Stadt braucht einen neuen Namen. Du darfst einen Vorschlag machen. Danach stimmt ihr gemeinsam ab.</p><div style="display:flex;gap:10px;flex-wrap:wrap"><button class="btn o big" data-a="wGo">Vorschlag machen</button><button class="btn big" data-a="closeModal">Später</button></div>`);
+  if (w.phase==='abstimmung' && !w.stimme && !S.wahl['a'+w.ende]) return show('a'+w.ende, `<h2 class="h">Die Abstimmung läuft!</h2><p>Wie soll eure Stadt heißen? Es stehen ${w.vorschlaege.length} Namen zur Wahl. Du hast eine Stimme – die Abstimmung läuft bis ${datum(w.ende)}.</p><div style="display:flex;gap:10px;flex-wrap:wrap"><button class="btn o big" data-a="wGo">Zur Abstimmung</button><button class="btn big" data-a="closeModal">Später</button></div>`);
+  if (w.phase==='fertig' && w.name && !S.wahl['f'+w.name]) return show('f'+w.name, `<h2 class="h">Eure Stadt hat einen Namen!</h2><p style="font-size:22px"><b>${cEsc(cityTitle(ME.stadt))}</b></p><p>Ab jetzt steht der Name über eurer Stadt.</p><button class="btn o big" data-a="wGo">Ansehen</button>`);
+}
+async function cityRefresh(force){
+  if (!APP || !ME || (!force && Date.now() - (ME._cityT||0) < 30000)) return; ME._cityT = Date.now();
+  try { const r = await api({a:'stadt', token:ME.token}); if (r.ok) { ME.stadt = r.stadt; ME.nachbarn = r.nachbarn; storeSession();
+    const typing = document.activeElement && document.activeElement.id==='wtext';
+    if (screen==='city' && !typing && !document.getElementById('modal')) render(); wahlNotice(); } } catch(e) {}
+}
+function cityInfo(v){
+  const D = cityData(), stt = cityStatus(D.goals, D.kasse), order = CITY_GOALS.map(g=>g.k);
+  const box = (t, txt) => modal(`<h2 class="h">${t}</h2>${txt}<button class="btn o big" data-a="closeModal">OK</button>`);
+  if (v.startsWith('h:')) { const i = +v.slice(2), lvl = D.haeuser[i]||1;
+    if (i===D.meins) return box('Deine Base', `<p>Du wohnst in: <b>${HAUS_NAMEN[lvl-1]}</b>.</p><p>Mit jeder Aufgabe sammelst du Erfahrung – so wird deine Base immer größer.</p>`);
+    return box(HAUS_NAMEN[lvl-1], `<p>Hier wohnt jemand aus eurer Stadt.</p>`); }
+  if (v==='statue') return box('Statue von Lord E.', `<p>Lord E. hat diese Stadt gegründet. Er schaut jeden Tag nach, wie weit ihr seid.</p>`);
+  const sportKeys = ['bolz','sport','tribuene','stadion'];
+  const k = v==='sport' ? (sportKeys.find(x=>order.indexOf(x)>=stt.built) || 'stadion') : v.slice(2);
+  const i = order.indexOf(k), g = D.goals[i];
+  if (v==='sport' && order.indexOf('stadion') < stt.built) return box('Stadion', `<p>Euer Sportplatz ist komplett ausgebaut – mit Tribünen und Flutlicht!</p>`);
+  if (i < stt.built) return box(g.n, `<p>Fertig gebaut! Belohnung: <b>${cEsc(g.b)}</b>.</p><p>${g.eingeloest?'Diese Belohnung habt ihr schon bekommen.':'Eure Lehrkraft sagt euch, wann es so weit ist.'}</p>`);
+  if (i === stt.built) return box('Baustelle: ' + g.n, `<div class="bar" style="height:12px;margin:6px 0 12px"><div style="width:${stt.pct}%"></div></div><p>Schon <b>${stt.pct} %</b> geschafft – es fehlen noch ${g.kosten-stt.rest} Münzen in der Stadtkasse.</p><p>Belohnung, wenn es fertig ist: <b>${cEsc(g.b)}</b>.</p>`);
+  const vor = D.goals[stt.built]; return box('Bauplatz', `<p>Hier entsteht später: <b>${g.n}</b>.</p><p>Zuerst wird ${vor?('das Gebäude „'+vor.n+'“'):'etwas anderes'} fertig.</p>`);
+}
+function cityEvent(a, v, b){
+  if (a==='cinfo') { cityInfo(v); return true; }
+  if (a==='wGo') { closeModal(); go('city'); return true; }
+  if (a==='wEdit') { ui.wEdit = true; render(); setTimeout(()=>{ const i=document.getElementById('wtext'); if (i) i.focus(); }, 50); return true; }
+  if (a==='wSubmit') { const t = (document.getElementById('wtext')||{}).value||''; if (t.trim().length < 2) { toast('Bitte gib einen Namen ein.'); return true; }
+    b.disabled = true; api({a:'wahlVorschlag', token:ME.token, text:t}).then(r=>{ b.disabled = false;
+      if (r.ok) { ME.stadt = r.stadt; ui.wEdit = false; storeSession(); render(); toast('Dein Vorschlag ist angekommen!'); }
+      else toast(r.err==='doppelt' ? 'Diesen Namen hat schon jemand vorgeschlagen.' : r.err==='phase' ? 'Die Vorschlagsphase ist vorbei.' : r.err==='schon' ? 'Dein Vorschlag ist schon angenommen.' : 'Das hat nicht geklappt. Versuch es gleich noch mal.'); });
+    return true; }
+  if (a==='wVote') { const w = ME.stadt.wahl, x = w.vorschlaege.find(z=>z.id===v);
+    modal(`<h2 class="h">Deine Stimme für „${cEsc(x.text)}“?</h2><p>Du kannst sie danach nicht mehr ändern.</p><div style="display:flex;gap:10px;flex-wrap:wrap"><button class="btn o big" data-a="wVoteOk" data-v="${cEsc(v)}">Ja, abstimmen</button><button class="btn big" data-a="closeModal">Abbrechen</button></div>`); return true; }
+  if (a==='wVoteOk') { b.disabled = true; api({a:'wahlStimme', token:ME.token, vorschlag:v}).then(r=>{ closeModal();
+      if (r.ok) { ME.stadt = r.stadt; storeSession(); render(); toast('Deine Stimme ist gezählt!'); wahlNotice(); }
+      else toast(r.err==='schon' ? 'Du hast schon abgestimmt.' : r.err==='phase' ? 'Die Abstimmung ist schon vorbei.' : 'Das hat nicht geklappt. Versuch es gleich noch mal.'); });
+    return true; }
+  return false;
+}
+function vCity(){
+  const D = cityData(), stt = cityStatus(D.goals, D.kasse), mine = Math.floor((S.earned||0)/10);
+  const svg = cityMapSvg({haeuser: D.haeuser, meins: D.meins, built: stt.built, pct: stt.pct, nextKey: stt.next ? stt.next.k : null, name: D.name});
+  if (APP && ME) { setTimeout(()=>cityRefresh(), 0); const seen = S.cityBuilt||0; if (stt.built > seen) { S.cityBuilt = stt.built; saveLocal(); const neu = D.goals.slice(seen, stt.built);
+    setTimeout(()=>modal(`<h2 class="h">${neu.length>1?'Neue Gebäude':'Neues Gebäude'}: ${neu.map(g=>g.n).join(', ')}!</h2><p>Eure Stadtkasse hat es geschafft. ${neu.length>1?'Die Belohnungen':'Die Belohnung'}: <b>${neu.map(g=>cEsc(g.b)).join(', ')}</b>. Deine Lehrkraft sagt euch, wann es so weit ist.</p><button class="btn o big" data-a="closeModal">Super!</button>`), 300); } }
+  return `<div class="page" style="max-width:1200px">
+    <style>.citywrap{display:flex;gap:18px;align-items:flex-start}.cityside{flex:0 0 330px;display:flex;flex-direction:column;gap:14px}@media (max-width:1000px){.citywrap{flex-direction:column;align-items:stretch}.cityside{flex:none;display:grid;grid-template-columns:1fr 1fr}}@media (max-width:620px){.cityside{grid-template-columns:1fr}}.ctap{cursor:pointer}.ctap:active{opacity:.75}</style>
+    <div style="text-align:center;display:flex;flex-direction:column;gap:2px;align-items:center"><h1 class="h" style="margin:0;font-size:clamp(28px,4vw,42px)">${cEsc(D.name)}</h1><span style="color:var(--muted)">${D.haeuser.length} Bewohnerinnen und Bewohner · tippe auf ein Gebäude${D.beispiel?' · Beispielstadt':''}</span></div>
+    <div class="citywrap">
+      <div class="panel" style="flex:1 1 auto;min-width:0;padding:6px;background:radial-gradient(ellipse at 50% 55%,#2a3a4a,#161a22 75%)">${svg}</div>
+      <div class="cityside">
+        ${APP ? wahlPanel(D.wahl) : ''}
+        <div class="panel" style="display:flex;flex-direction:column;gap:10px">
+          <span style="font-size:12px;font-weight:800;letter-spacing:.12em;color:var(--lime)">STADTKASSE</span>
+          ${stt.next ? `<b class="h" style="font-size:20px">Nächstes Ziel: ${stt.next.n}</b>
+            <div class="bar" style="height:12px"><div style="width:${stt.pct}%"></div></div>
+            <span style="color:var(--muted)">${stt.rest} von ${stt.next.kosten} Münzen · Belohnung: <b style="color:var(--text)">${cEsc(stt.next.b)}</b></span>`
+          : `<b class="h" style="font-size:20px">Alles gebaut! 🎉</b>`}
+          <span style="font-size:14px;color:var(--muted)">Von jeder Belohnung fließen etwa 10 % in die Stadtkasse. Dein Beitrag bisher: <b style="color:var(--text)">${mine} Münzen</b>.</span></div>
+        <div class="panel" style="display:flex;flex-direction:column;gap:8px">
+          <b class="h" style="font-size:18px">Gebäude der Stadt</b>
+          ${D.goals.map((g,i)=>`<div style="display:flex;align-items:center;gap:10px;font-size:15px"><span class="tag" style="min-width:74px;text-align:center;${i<stt.built?'background:#1f3d22;border-color:#4caf50;color:#d4ffc4':i===stt.built?'background:#3a2a1e;border-color:var(--orange);color:#ffd2b8':''}">${i<stt.built?'fertig':i===stt.built?'im Bau':'später'}</span><span><b>${g.n}</b> · ${cEsc(g.b)}</span></div>`).join('')}
+        </div></div></div></div>`;
+}
+
 
 // ---------- render ----------
-window.__leg = { get ui(){ return ui; }, get TASKS(){ return TASKS; } };
+// ================= App: Login, Speichern, Abmelden =================
+function helpOn(){ return !APP || !!(ME && ME.schalter && (ME.schalter.foerder || ME.schalter.av)); }
+function myNr(){ return APP && ME ? ME.nr : 1; }
+function cityName(){ return APP && ME ? (ME.stadt ? cityTitle(ME.stadt) : '') : 'Zeltstadt 8c' + (KLASSE ? '' : ' · Demo'); }
+function testMode(){ return APP && ME && ((ME.stadt && ME.stadt.einstellungen && ME.stadt.einstellungen.testmodus) || (ME.schalter && ME.schalter.test)); }
+function ztUnlocked(){ return KLASSE || testMode() || (S.badges||[]).includes('fallx'); }
+const SESS = 'leg-app-session', IDLE_MS = 10*60*1000;
+let syncState = 'ok', dirty = false, syncTimer = null, syncing = false;
+async function api(q){
+  const ctl = new AbortController(); const t = setTimeout(()=>ctl.abort(), 20000);
+  try { const r = await fetch(API, {method:'POST', body:JSON.stringify(q), signal:ctl.signal}); return await r.json(); }
+  finally { clearTimeout(t); }
+}
+function summary(){
+  const st = S.st||{a:0,f:0};
+  return { haus:S.house, muenzen:S.coins, xp:S.xp, verdient:S.earned||0, kasse:Math.floor((S.earned||0)/10), flamme:S.flame.n, flammeTag:S.flame.last,
+    fx:{kap:S.fx.chapter, schritt:S.fx.step||0}, zt:{kap:(S.zt||{}).chapter||0, schritt:(S.zt||{}).step||0}, sw:(S.sw||{}).step||0,
+    abzeichen:S.badges||[], aufgaben:st.a, ersterVersuch:st.f, sekunden:S.sec||0, tutorial:S.tut, kaeufe:(S.owned||[]).length,
+    themen:Object.fromEntries(Object.entries((S.stat||{}).tp||{}).map(([k,o])=>[k,[o.n,o.f,o.v,o.h,Math.round(o.ms/1000),o.fw,o.b,o.e,o.t]])),
+    tage:(S.stat||{}).days||{}, kartei:S.kartei||[], swFertig:((S.sw||{}).step||0)>=SW_STEPS.length-1 };
+}
+function markDirty(){ dirty = true; syncState = 'wait'; if (!syncTimer) syncTimer = setTimeout(()=>{ syncTimer=null; doSync(); }, 30000); }
+function syncSoon(ms){ dirty = true; clearTimeout(syncTimer); syncTimer = setTimeout(()=>{ syncTimer=null; doSync(); }, ms); }
+function syncLabel(){ return syncState==='ok' ? 'Alles gespeichert ✓' : syncState==='off' ? 'Keine Verbindung – wird später gespeichert' : 'Wird gespeichert …'; }
+async function doSync(){
+  if (!ME || syncing || !dirty) return; syncing = true; dirty = false;
+  try {
+    const r = await api({a:'sync', token:ME.token, spielstand:S, zusammenfassung:summary()});
+    if (r.ok) { ME.schalter = r.schalter||{}; if (r.stadt) ME.stadt = r.stadt; ME.nachbarn = r.nachbarn; storeSession(); syncState = dirty ? 'wait' : 'ok'; }
+    else if (r.err==='abgemeldet') { dirty = true; syncing = false; doLogout('Du warst zu lange weg. Bitte melde dich neu an – dein Fortschritt ist gespeichert.', true); return; }
+    else { dirty = true; syncState = 'off'; }
+  } catch(e) { dirty = true; syncState = 'off'; }
+  syncing = false;
+  if (dirty && !syncTimer) syncTimer = setTimeout(()=>{ syncTimer=null; doSync(); }, 30000);
+}
+function storeSession(){ try { localStorage.setItem(SESS, JSON.stringify(Object.assign({}, ME, {lastAct}))); } catch(e) {} }
+async function doLogout(msg, keepLocal){
+  if (ME && dirty && !keepLocal) { try { await doSync(); } catch(e) {} }
+  if (ME) { try { api({a:'logout', token:ME.token}); } catch(e) {} }
+  ME = null; try { localStorage.removeItem(SESS); } catch(e) {}
+  closeModal(); document.getElementById('tutov')?.remove(); S = fresh(); loginView({msg});
+}
+['pointerdown','keydown'].forEach(ev => document.addEventListener(ev, () => { lastAct = Date.now(); }, true));
+setInterval(()=>{ if (APP && ME && Date.now()-lastAct > IDLE_MS) doLogout('Du wurdest nach 10 Minuten ohne Aktivität abgemeldet. Dein Fortschritt ist gespeichert.'); else if (APP && ME) storeSession(); }, 20000);
+document.addEventListener('visibilitychange', ()=>{ if (APP && ME && document.visibilityState==='hidden' && dirty) doSync(); });
+window.addEventListener('online', ()=>{ if (APP && ME && dirty) doSync(); });
+
+function loginShell(inner){
+  document.getElementById('app').innerHTML = `<main id="main" style="display:flex;align-items:center;justify-content:center;padding:24px">
+    <div class="panel" style="width:100%;max-width:460px;display:flex;flex-direction:column;gap:16px;padding:28px">
+      <div style="display:flex;align-items:center;gap:14px"><div class="h" style="width:64px;height:64px;border:2px solid var(--lime);border-radius:16px;display:flex;align-items:center;justify-content:center;font-size:24px;font-weight:800">LEG</div><div><b class="h" style="font-size:26px">Willkommen!</b><div style="color:var(--muted);font-size:15px">Melde dich an, um weiterzuspielen.</div></div></div>
+      ${inner}</div></main>`;
+}
+const INP = 'style="height:56px;border-radius:12px;border:1px solid var(--line);background:var(--card2);color:var(--text);font-size:22px;padding:0 16px;width:100%;-webkit-user-select:text;user-select:text"';
+function loginView(o){
+  o = o||{};
+  loginShell(`<form id="loginForm" style="display:flex;flex-direction:column;gap:12px" autocomplete="off">
+      ${o.msg?`<div style="background:#2a2433;border:1px solid var(--line);border-radius:12px;padding:12px 14px;font-size:16px">${o.msg}</div>`:''}
+      <label style="font-weight:700;font-size:15px;color:var(--muted)">DEINE KENNUNG <span style="font-weight:400">(steht auf deiner Karte, z. B. TC-04)</span></label>
+      <input id="lid" ${INP} autocapitalize="characters" autocorrect="off" spellcheck="false" value="${o.id||''}" placeholder="TC-04">
+      <label style="font-weight:700;font-size:15px;color:var(--muted)">PASSWORT</label>
+      <input id="lpw" type="password" ${INP} autocapitalize="off" autocorrect="off" spellcheck="false">
+      <div id="lerr" style="min-height:24px;color:#ff8a8a;font-weight:600"></div>
+      <button class="btn o big" type="submit">Anmelden</button>
+      <span style="font-size:14px;color:var(--muted)">Passwort vergessen? Deine Lehrkraft kann es zurücksetzen und dir eine neue Karte geben.</span></form>`);
+  document.getElementById('loginForm').onsubmit = (e) => { e.preventDefault(); tryLogin(document.getElementById('lid').value, document.getElementById('lpw').value); };
+  if (!o.id) document.getElementById('lid').focus();
+}
+async function tryLogin(id, pw){
+  const err = document.getElementById('lerr'); if (err) err.textContent = 'Einen Moment …';
+  id = String(id||'').trim().toUpperCase();
+  if (!id || !pw) { if (err) err.textContent = 'Bitte Kennung und Passwort eingeben.'; return; }
+  let r; try { r = await api({a:'login', id, pw}); } catch(e) { loginView({id, msg:'Keine Verbindung zum Server. Prüfe das WLAN und versuch es nochmal.'}); return; }
+  if (!r.ok) { loginView({id, msg: r.err==='gesperrt' ? 'Zu viele falsche Versuche. Warte 10 Minuten oder frag deine Lehrkraft.' : 'Kennung oder Passwort stimmt nicht.'}); return; }
+  ME = {token:r.token, id:r.id, nr:r.nr, stadt:r.stadt, schalter:r.schalter||{}, nachbarn:r.nachbarn, _cityT:Date.now()}; lastAct = Date.now(); storeSession();
+  let local = null; try { local = JSON.parse(localStorage.getItem(curKey())); } catch(e) {}
+  const server = r.spielstand;
+  S = (local && (!server || (local.t||0) > (server.t||0))) ? local : (server || fresh());
+  fxInit(); ztInit(); saveLocal();
+  if (local && server && (local.t||0) > (server.t||0)) syncSoon(1500);
+  if (r.mussAendern) setPwView(); else startGame();
+}
+function setPwView(msg){
+  loginShell(`<form id="pwForm" style="display:flex;flex-direction:column;gap:12px" autocomplete="off">
+      <b class="h" style="font-size:22px">Wähle dein eigenes Passwort</b>
+      <span style="font-size:16px;color:var(--muted);line-height:1.45">Das Passwort von der Karte gilt nur einmal. Denk dir jetzt ein eigenes aus: mindestens 4 Zeichen. Merk es dir gut und verrate es niemandem!</span>
+      <label style="font-weight:700;font-size:15px;color:var(--muted)">NEUES PASSWORT</label><input id="p1" type="password" ${INP} autocapitalize="off" autocorrect="off" spellcheck="false">
+      <label style="font-weight:700;font-size:15px;color:var(--muted)">NOCH EINMAL</label><input id="p2" type="password" ${INP} autocapitalize="off" autocorrect="off" spellcheck="false">
+      <div id="perr" style="min-height:24px;color:#ff8a8a;font-weight:600">${msg||''}</div>
+      <button class="btn o big" type="submit">Passwort speichern</button></form>`);
+  document.getElementById('pwForm').onsubmit = async (e) => { e.preventDefault();
+    const a = document.getElementById('p1').value, b = document.getElementById('p2').value;
+    if (a.length < 4) return setPwView('Mindestens 4 Zeichen, bitte.');
+    if (a !== b) return setPwView('Die beiden Passwörter sind nicht gleich.');
+    document.getElementById('perr').textContent = 'Einen Moment …';
+    let r; try { r = await api({a:'setPw', token:ME.token, pw:a}); } catch(e) { return setPwView('Keine Verbindung. Versuch es nochmal.'); }
+    if (!r.ok) return setPwView(r.err==='abgemeldet' ? 'Die Anmeldung ist abgelaufen. Lade die Seite neu.' : 'Das hat nicht geklappt. Versuch es nochmal.');
+    toast('Passwort gespeichert'); startGame(); syncSoon(1000);
+  };
+}
+function appBoot(){
+  const hp = new URLSearchParams(location.hash.slice(1));
+  if (hp.get('p')) { const id = hp.get('p'), c = hp.get('c'); history.replaceState(null, '', location.pathname + location.search);
+    try { localStorage.removeItem(SESS); } catch(e) {}
+    if (c) { loginShell('<div style="font-size:18px">Anmeldung läuft …</div>'); tryLogin(id, c); } else loginView({id}); return; }
+  let sess = null; try { sess = JSON.parse(localStorage.getItem(SESS)); } catch(e) {}
+  if (sess && sess.token && Date.now() - (sess.lastAct||0) < IDLE_MS) {
+    ME = {token:sess.token, id:sess.id, nr:sess.nr, stadt:sess.stadt, schalter:sess.schalter||{}, nachbarn:sess.nachbarn};
+    try { S = JSON.parse(localStorage.getItem(curKey())) || fresh(); } catch(e) { S = fresh(); }
+    fxInit(); ztInit(); startGame(); dirty = true; doSync(); return; }
+  loginView(sess && sess.id ? {id:sess.id} : {});
+}
+window.__leg = { get ui(){ return ui; }, get TASKS(){ return TASKS; }, get ME(){ return ME; } };
 function render(){
   let body = '';
   if (screen==='home') body=vHome(); else if (screen==='shop') body=vShop(); else if (screen==='avatar') body=vAvatar();
@@ -1546,6 +2053,7 @@ function render(){
   if (S.tut===3) document.getElementById('house')?.classList.add('pulse');
   if (S.tut>=7 || S.tut===8) {}
   if (S.tut===8 && screen==='home') document.getElementById('fxcard')?.classList.add('pulse');
+  if (APP && screen==='home') setTimeout(()=>{ wahlNotice(); cityRefresh(); }, 0);
 }
 
 function go(v){ screen=v; ui={}; render(); const m=document.getElementById('main'); if(m) m.scrollTop=0; }
@@ -1567,6 +2075,7 @@ document.addEventListener('click', e => {
   const a = b.dataset.a, v = b.dataset.v;
   if (fxEvent(a, v, b)) return;
   if (ztEvent(a, v)) return;
+  if (typeof cityEvent==='function' && cityEvent(a, v, b)) return;
   if (a==='go') { if (S.tut<8 && S.tut!==6) { toast('Erst das Tutorial beenden'); return; } if (S.tut===6 && v!=='shop') { toast('Kauf dir etwas oder tippe auf „Jetzt nicht“'); return; } go(v); }
   else if (a==='tut') { if (S.tut===6) { S.tut=7; save(); go('home'); return; } if (S.tut===7) { S.tut=8; save(); go('home'); return; } advanceTut(); }
   else if (a==='closeModal') closeModal();
@@ -1598,23 +2107,28 @@ document.addEventListener('click', e => {
     modal(`<h2 class="h">Einstellungen</h2>
       <button class="btn big" data-a="goAvatar">Aussehen ändern</button>
       <button class="btn big" data-a="sound">Ton: ${S.sound?'an':'aus'}</button>
+      ${APP?`<div style="font-size:14px;color:var(--muted)">${syncLabel()}</div>`:''}
       <button class="btn big" data-a="logout">Abmelden</button>
       <button class="btn big" data-a="closeModal">Schließen</button>
-      ${KLASSE?'<button class="btn big" data-a="resetAsk">Neu starten (für die nächste Person)</button>':'<button data-a="resetAsk" style="border:none;background:none;color:var(--muted);font-size:13px;text-decoration:underline;cursor:pointer;align-self:center">Demo zurücksetzen</button>'}`);
+      ${APP?'':KLASSE?'<button class="btn big" data-a="resetAsk">Neu starten (für die nächste Person)</button>':'<button data-a="resetAsk" style="border:none;background:none;color:var(--muted);font-size:13px;text-decoration:underline;cursor:pointer;align-self:center">Demo zurücksetzen</button>'}`);
   }
   else if (a==='goAvatar') { closeModal(); go('avatar'); }
   else if (a==='sound') { S.sound=!S.sound; save(); closeModal(); toast(S.sound?'Ton ist an':'Ton ist aus'); if(S.sound) sGood(); render(); }
-  else if (a==='logout') { closeModal(); toast('Abmelden gibt es erst in der Version mit Login'); }
+  else if (a==='logout') { closeModal(); if (APP) doLogout(''); else toast('Abmelden gibt es erst in der Version mit Login'); }
   else if (a==='resetAsk') modal(`<h2 class="h">${KLASSE?'Neu starten?':'Demo zurücksetzen?'}</h2><p>Alles wird gelöscht: Avatar, Münzen, Käufe und Fortschritt. Die nächste Person startet mit dem Tutorial.</p><div style="display:flex;gap:12px"><button class="btn o big" data-a="reset">${KLASSE?'Neu starten':'Zurücksetzen'}</button><button class="btn big" data-a="closeModal">Abbrechen</button></div>`);
   else if (a==='reset') { S=fresh(); fxInit(); ztInit(); save(); closeModal(); screen='home'; render(); tutorialModal(); }
 });
 
 // ---------- start ----------
-if (S.tut===2) screen='avatar';
-if (S.tut===5) { screen='warm'; ui={w:0,sel:[]}; }
-if (S.tut===6) screen='shop';
-render();
-if (S.tut<=1) tutorialModal();
+function startGame(){
+  screen='home'; ui={}; if (APP) { S.stat=S.stat||{tp:{}}; S.stat.sess=(S.stat.sess||0)+1; saveLocal(); }
+  if (S.tut===2) screen='avatar';
+  if (S.tut===5) { screen='warm'; ui={w:0,sel:[]}; }
+  if (S.tut===6) screen='shop';
+  render();
+  if (S.tut<=1) tutorialModal();
+}
+if (APP) appBoot(); else startGame();
 })();
 </script>
 </body>
