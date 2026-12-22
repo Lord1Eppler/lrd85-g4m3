@@ -2174,10 +2174,14 @@ function cityMapSvg(o){
   const order = ['kino','spielhalle','bolz','sport','tribuene','stadion','eis'];
   const st = k => { const i = order.indexOf(k); return i < o.built ? 'fertig' : (i === o.built && !o.zu ? 'bau' : 'spaeter'); };
   { const [x,y] = at(...spec.statue); items.push({x,y,draw:()=>statue(x,y), info:'statue'}); }
-  for (const k of ['kino','spielhalle','eis']) { const [x,y] = at(...spec[k]); items.push({x,y,draw:()=>special(k, st(k), x, y), info:'b:'+k}); }
+  // Sondergebäude erst zeigen, wenn sie an der Reihe sind (Überraschung) – vorher steht dort nur Grün
+  const vis = k => order.indexOf(k) <= o.built;
+  const green = (x, y, w) => { g.tree(x+1.0, y+1.1, 0.7); g.bush(x+2.2, y+0.8, 0.4); if (w) { g.pine(x+CS+1.4, y+1.2, 0.9); g.tree(x+1.4, y+CS+1.6, 0.8, '#3f8f44'); g.bush(x+CS+2.2, y+CS+2.1, 0.45, '#4f9f46', '#ff6b6b'); } else g.flowersAt([[x+1.9,y+2.3,'#ff9ff3'],[x+2.4,y+2.0,'#ffd23f']]); };
+  for (const k of ['kino','spielhalle','eis']) { const [x,y] = at(...spec[k]);
+    items.push(vis(k) ? {x,y,draw:()=>special(k, st(k), x, y), info:'b:'+k} : {x,y,draw:()=>green(x,y,false)}); }
   { const [x,y] = at(...spec.sport); const lvl = ['bolz','sport','tribuene','stadion'].filter(k=>st(k)==='fertig').length;
     const nextSport = ['bolz','sport','tribuene','stadion'].find(k=>st(k)==='bau');
-    items.push({x,y,draw:()=>sportplatz(x, y, lvl, !!nextSport), info:'sport'}); }
+    items.push(vis('bolz') ? {x,y,draw:()=>sportplatz(x, y, lvl, !!nextSport), info:'sport'} : {x,y,draw:()=>green(x,y,true)}); }
   const plates = []; // Schilder gibt es nicht mehr – Infos beim Antippen
   items.sort((a,b)=>(a.x+a.y)-(b.x+b.y)).forEach(it=>{ const st0 = g.s.length; it.draw();
     if (it.info) g.s = g.s.slice(0, st0) + `<g class="ctap" data-a="cinfo" data-v="${it.info}">` + g.s.slice(st0) + '</g>'; });
@@ -2350,7 +2354,7 @@ function vCity(){
   const D = cityData(), stt = D.offen ? cityStatus(D.goals, D.kasse) : {built:0, next:null, rest:0, pct:0}, mine = Math.max(0, Math.floor((S.earned||0)/10) - D.basis);
   const svg = cityMapSvg({haeuser: D.haeuser, meins: D.meins, built: stt.built, pct: stt.pct, nextKey: stt.next ? stt.next.k : null, name: D.name, zu: !D.offen});
   if (APP && ME) { setTimeout(()=>cityRefresh(), 0); const seen = S.cityBuilt||0; if (stt.built > seen) { S.cityBuilt = stt.built; saveLocal(); const neu = D.goals.slice(seen, stt.built);
-    setTimeout(()=>modal(`<h2 class="h">${neu.length>1?'Neue Gebäude':'Neues Gebäude'}: ${neu.map(g=>g.n).join(', ')}!</h2><p>Eure Stadtkasse hat es geschafft. ${neu.length>1?'Die Belohnungen':'Die Belohnung'}: <b>${neu.map(g=>cEsc(g.b)).join(', ')}</b>. Deine Lehrkraft sagt euch, wann es so weit ist.</p><button class="btn o big" data-a="closeModal">Super!</button>`), 300); } }
+    setTimeout(()=>modal(`<h2 class="h">${neu.length>1?'Neue Gebäude':'Neues Gebäude'}: ${neu.map(g=>g.n).join(', ')}!</h2><p>Eure Stadtkasse hat es geschafft. ${neu.length>1?'Die Belohnungen':'Die Belohnung'}: <b>${neu.map(g=>cEsc(g.b)).join(', ')}</b>. Deine Lehrkraft sagt euch, wann es so weit ist.</p>${D.goals[stt.built]?`<div class="panel" style="border-color:var(--lime);margin:4px 0 12px"><b>Überraschung!</b> In eurer Stadt ist ein neuer Bauplatz aufgetaucht: <b>${D.goals[stt.built].n}</b>. Belohnung: ${cEsc(D.goals[stt.built].b)}.</div>`:''}<button class="btn o big" data-a="closeModal">Super!</button>`), 300); } }
   return `<div class="page" style="max-width:1200px">
     <style>.citywrap{display:flex;gap:18px;align-items:flex-start}.cityside{flex:0 0 330px;display:flex;flex-direction:column;gap:14px}@media (max-width:1000px){.citywrap{flex-direction:column;align-items:stretch}.cityside{flex:none;display:grid;grid-template-columns:1fr 1fr}}@media (max-width:620px){.cityside{grid-template-columns:1fr}}.ctap{cursor:pointer}.ctap:active{opacity:.75}</style>
     <div style="text-align:center;display:flex;flex-direction:column;gap:2px;align-items:center"><h1 class="h" style="margin:0;font-size:clamp(28px,4vw,42px)">${cEsc(D.name)}</h1><span style="color:var(--muted)">${D.haeuser.length} Bewohnerinnen und Bewohner · tippe auf ein Gebäude${D.beispiel?' · Beispielstadt':''}</span></div>
@@ -2371,7 +2375,8 @@ function vCity(){
           : `<b class="h" style="font-size:20px">Alles gebaut! 🎉</b>`}</div>
         <div class="panel" style="display:flex;flex-direction:column;gap:8px">
           <b class="h" style="font-size:18px">Gebäude der Stadt</b>
-          ${D.goals.map((g,i)=>`<div style="display:flex;align-items:center;gap:10px;font-size:15px"><span class="tag" style="min-width:74px;text-align:center;${i<stt.built?'background:#1f3d22;border-color:#4caf50;color:#d4ffc4':i===stt.built&&D.offen?'background:#3a2a1e;border-color:var(--orange);color:#ffd2b8':''}">${i<stt.built?'fertig':i===stt.built&&D.offen?'im Bau':'später'}</span><span><b>${g.n}</b> · ${cEsc(g.b)}</span></div>`).join('')}
+          ${D.goals.filter((g,i)=>i<=stt.built).map((g,i)=>`<div style="display:flex;align-items:center;gap:10px;font-size:15px"><span class="tag" style="min-width:74px;text-align:center;${i<stt.built?'background:#1f3d22;border-color:#4caf50;color:#d4ffc4':i===stt.built&&D.offen?'background:#3a2a1e;border-color:var(--orange);color:#ffd2b8':''}">${i<stt.built?'fertig':i===stt.built&&D.offen?'im Bau':'später'}</span><span><b>${g.n}</b> · ${cEsc(g.b)}</span></div>`).join('')}
+          ${stt.built < D.goals.length-1 ? `<div style="display:flex;align-items:center;gap:10px;font-size:15px;color:var(--muted)"><span class="tag" style="min-width:74px;text-align:center">???</span><span>Was danach kommt, ist noch geheim …</span></div>` : ''}
         </div></div></div></div>`;
 }
 
